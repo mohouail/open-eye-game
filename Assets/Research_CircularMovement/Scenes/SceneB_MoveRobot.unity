@@ -658,7 +658,7 @@ MonoBehaviour:
   planet: {fileID: 1979875218}
   planetCollider: {fileID: 1979875216}
   runSpeed: -8
-  baseGravity: 30
+  baseGravity: 20
   jumpSpeed: 12
   fallMultiplier: 2
   lowJumpMultiplier: 3

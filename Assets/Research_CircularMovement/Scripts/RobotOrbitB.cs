@@ -62,9 +62,9 @@ public class RobotOrbitB : MonoBehaviour
         }
 
         float gravity = baseGravity;
-        if (radialSpeed < 0f)
+        if (radialSpeed < 0f) //falling
             gravity *= fallMultiplier;
-        else if (radialSpeed > 0f && !jumpHeld)
+        else if (radialSpeed > 0f && !jumpHeld) //going up but jump button released
             gravity *= lowJumpMultiplier;
 
         radialSpeed -= gravity * Time.fixedDeltaTime;
@@ -79,7 +79,6 @@ public class RobotOrbitB : MonoBehaviour
     {
         if (other.CompareTag("Obstacle"))
         {
-            Debug.Log("Hit obstacle!");
             sr.color = Color.red;
             Invoke(nameof(ResetColor), 0.3f);
         }
