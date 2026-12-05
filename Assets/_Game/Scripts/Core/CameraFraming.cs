@@ -3,28 +3,34 @@ using UnityEngine;
 namespace OpenEye
 {
     /// <summary>
-    /// README constraint #2: we move the camera, not the robot. Keeps the robot at a fixed horizontal
-    /// fraction of the screen (e.g. 0.3 = left third), so the player sees further ahead on any aspect ratio.
+    /// Keeps the robot horizontally centred. The camera's height (vertical framing) is left as placed
+    /// in the scene. Orthographic size is exposed here so you can zoom out to see more of the planet.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [ExecuteAlways]
     public class CameraFraming : MonoBehaviour
     {
         [SerializeField] Transform target;
-        [Range(0.05f, 0.95f)]
-        [SerializeField] float targetScreenX = 0.3f;
+        [Tooltip("Half the visible height in world units. Bigger = zoomed out.")]
+        [Min(0.1f)]
+        [SerializeField] float orthographicSize = 5f;
 
         Camera cam;
 
         void LateUpdate()
         {
-            if (target == null) return;
             if (cam == null) cam = GetComponent<Camera>();
+            cam.orthographic = true;
+            if (!Mathf.Approximately(cam.orthographicSize, orthographicSize))
+                cam.orthographicSize = orthographicSize;
 
-            float halfWidth = cam.orthographicSize * cam.aspect;
+            if (target == null) return;
             Vector3 p = transform.position;
-            p.x = target.position.x + (0.5f - targetScreenX) * 2f * halfWidth;
-            transform.position = p;
+            if (!Mathf.Approximately(p.x, target.position.x))
+            {
+                p.x = target.position.x;
+                transform.position = p;
+            }
         }
     }
 }

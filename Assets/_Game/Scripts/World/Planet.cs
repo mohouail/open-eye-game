@@ -11,18 +11,31 @@ namespace OpenEye
     public class Planet : MonoBehaviour
     {
         [SerializeField] float degreesPerSecond = 50f;
+        [Tooltip("The planet's visual. Empty = the child named 'Body'.")]
+        [SerializeField] SpriteRenderer body;
 
         public float DegreesPerSecond { get => degreesPerSecond; set => degreesPerSecond = value; }
-        public CircleCollider2D Collider { get; private set; }
+        // Lazy so other scripts can use it in their Awake, before ours has run.
+        public CircleCollider2D Collider => col != null ? col : (col = GetComponent<CircleCollider2D>());
         public float Radius => Collider.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.y);
 
         Rigidbody2D rb;
+        CircleCollider2D col;
 
         void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
             rb.bodyType = RigidbodyType2D.Kinematic;
-            Collider = GetComponent<CircleCollider2D>();
+        }
+
+        public void SetColor(Color color)
+        {
+            if (body == null)
+            {
+                Transform t = transform.Find("Body");
+                if (t != null) body = t.GetComponent<SpriteRenderer>();
+            }
+            if (body != null) body.color = color;
         }
 
         void FixedUpdate()

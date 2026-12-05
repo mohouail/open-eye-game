@@ -5,10 +5,11 @@ using UnityEngine.SceneManagement;
 
 namespace OpenEye
 {
-    public enum GameState { Ready, Playing, GameOver }
+    // New values go at the END.
+    public enum GameState { Ready, Playing, GameOver, LayerComplete }
 
     /// <summary>
-    /// Owns the game loop (Ready -> Playing -> GameOver) and the player's lives.
+    /// Owns the game loop (Ready -> Playing -> GameOver / LayerComplete) and the player's lives.
     /// Other scripts listen to its events instead of talking to each other directly.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -16,7 +17,7 @@ namespace OpenEye
         public static GameManager Instance { get; private set; }
 
         [SerializeField] int startingLives = 3;
-        [Tooltip("Ignore input for this long after game over, so a mashed jump doesn't instantly restart.")]
+        [Tooltip("Ignore input for this long after the game ends, so a mashed jump doesn't instantly restart.")]
         [SerializeField] float restartInputDelay = 0.6f;
 
         public GameState State { get; private set; } = GameState.Ready;
@@ -29,9 +30,10 @@ namespace OpenEye
         public event Action<int> OnLivesChanged;   // new lives count
         public event Action OnLifeLost;
         public event Action OnGameOver;
+        public event Action OnLayerComplete;
 
         InputAction jumpAction;
-        float gameOverTime;
+        float endTime;
 
         void Awake()
         {
@@ -58,11 +60,12 @@ namespace OpenEye
 
             if (State == GameState.Ready)
                 StartGame();
-            else if (State == GameState.GameOver && Time.unscaledTime - gameOverTime >= restartInputDelay)
+            else if (IsEnded && Time.unscaledTime - endTime >= restartInputDelay)
                 Restart();
         }
 
         public bool IsPlaying => State == GameState.Playing;
+        public bool IsEnded => State == GameState.GameOver || State == GameState.LayerComplete;
 
         public void StartGame()
         {
@@ -81,10 +84,19 @@ namespace OpenEye
 
             if (Lives == 0)
             {
-                gameOverTime = Time.unscaledTime;
+                endTime = Time.unscaledTime;
                 SetState(GameState.GameOver);
                 OnGameOver?.Invoke();
             }
+        }
+
+        /// <summary>All required parts collected. Stops the planet and input, like GameOver.</summary>
+        public void CompleteLayer()
+        {
+            if (State != GameState.Playing) return;
+            endTime = Time.unscaledTime;
+            SetState(GameState.LayerComplete);
+            OnLayerComplete?.Invoke();
         }
 
         public void Restart()

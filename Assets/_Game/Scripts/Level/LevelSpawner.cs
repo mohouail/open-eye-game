@@ -1,65 +1,64 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace OpenEye
 {
     /// <summary>
-    /// Reads a LevelData asset, sets the planet speed, and places obstacles as children of the planet
-    /// so they spin with it. Obstacle prefabs should have their pivot (root) on the ground line.
+    /// Applies a LevelData (speed, colour) and spawns its layout prefab as a child of the planet,
+    /// so everything in the layout spins with it. Runs in Awake so other scripts can use the layout in Start.
     /// </summary>
     public class LevelSpawner : MonoBehaviour
     {
-        [Serializable]
-        public struct HazardPrefab
-        {
-            public HazardType type;
-            public Hazard prefab;
-        }
-
         [SerializeField] LevelData level;
         [SerializeField] Planet planet;
-        [SerializeField] List<HazardPrefab> prefabs = new List<HazardPrefab>();
+
+        /// <summary>The level currently being played (null if no LevelSpawner in the scene).</summary>
+        public static LevelData ActiveLevel { get; private set; }
+        public static LevelLayout ActiveLayout { get; private set; }
 
         public LevelData Level => level;
+        public LevelLayout Layout { get; private set; }
 
-        void Start()
+        void Awake()
         {
+            ActiveLevel = level;
+            ActiveLayout = null;
+
             if (level == null || planet == null)
             {
                 Debug.LogError("LevelSpawner needs a LevelData and a Planet.", this);
                 return;
             }
-            planet.DegreesPerSecond = level.rotationSpeed;
-            foreach (var entry in level.obstacles) Spawn(entry);
-        }
 
-        void Spawn(ObstacleEntry entry)
-        {
-            Hazard prefab = null;
-            foreach (var p in prefabs) if (p.type == entry.type) { prefab = p.prefab; break; }
-            if (prefab == null)
+            planet.DegreesPerSecond = level.rotationSpeed;
+            planet.SetColor(level.planetColor);
+
+            if (level.layoutPrefab == null)
             {
-                Debug.LogWarning($"No prefab for hazard type {entry.type}", this);
+                Debug.LogWarning($"Level '{level.levelName}' has no layoutPrefab.", level);
                 return;
             }
 
-            // Clockwise from world-up, so positive angles are "ahead" (to the right) of the robot.
-            float rad = entry.angle * Mathf.Deg2Rad;
-            Vector2 outward = new Vector2(Mathf.Sin(rad), Mathf.Cos(rad));
-            Vector3 pos = planet.transform.position + (Vector3)(outward * (planet.Radius + entry.height));
-            Quaternion rot = Quaternion.Euler(0f, 0f, -entry.angle);
+            Layout = Instantiate(level.layoutPrefab, planet.transform);
+            Layout.name = level.layoutPrefab.name;
+            Transform t = Layout.transform;
+            t.localPosition = Vector3.zero;
+            t.localRotation = Quaternion.identity;
 
-            Hazard hazard = Instantiate(prefab, pos, rot, planet.transform);
-            hazard.name = $"{prefab.name} @ {entry.angle:0}°";
+            // If the planet is scaled, undo it so the layout keeps its real size.
+            Vector3 ps = planet.transform.lossyScale;
+            if (ps != Vector3.one) t.localScale = new Vector3(1f / ps.x, 1f / ps.y, 1f / ps.z);
 
-            // If the planet is scaled, undo it so obstacles keep their prefab size.
-            Vector3 parentScale = planet.transform.lossyScale;
-            if (parentScale != Vector3.one)
-            {
-                Vector3 s = prefab.transform.localScale;
-                hazard.transform.localScale = new Vector3(s.x / parentScale.x, s.y / parentScale.y, s.z / parentScale.z);
-            }
+            if (Mathf.Abs(Layout.PlanetRadius - planet.Radius) > 0.01f)
+                Debug.LogWarning($"Layout '{Layout.name}' was made for planet radius {Layout.PlanetRadius}, " +
+                                 $"but the planet's radius is {planet.Radius}. Obstacles won't sit on the surface.", Layout);
+
+            ActiveLayout = Layout;
+        }
+
+        void OnDestroy()
+        {
+            if (ActiveLevel == level) ActiveLevel = null;
+            if (ActiveLayout == Layout) ActiveLayout = null;
         }
     }
 }

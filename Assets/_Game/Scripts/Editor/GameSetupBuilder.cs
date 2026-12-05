@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,9 +9,9 @@ using UnityEngine.UI;
 namespace OpenEye.EditorTools
 {
     /// <summary>
-    /// One-click setup: Tools > Open Eye > Build Game Scene.
-    /// Creates (only if missing) the prefabs, a first LevelData asset, and the Game scene, all wired up.
-    /// Existing prefabs/level assets are reused, never overwritten, so your tweaks are safe.
+    /// Tools > Open Eye > Build Game Scene: creates missing assets, then a fresh Game scene.
+    /// Tools > Open Eye > Add Missing Pieces: creates missing assets and adds missing objects/UI to the
+    /// OPEN scene. Neither one overwrites an existing asset: they only add what isn't there.
     /// </summary>
     public static class GameSetupBuilder
     {
@@ -22,15 +21,38 @@ namespace OpenEye.EditorTools
         const string LevelDir = Root + "/Levels";
         const string MaterialDir = Root + "/Materials";
         const string ScenePath = SceneDir + "/Game.unity";
+        const string LayoutPath = LevelDir + "/Layout_01.prefab";
+        const string LevelPath = LevelDir + "/Level_01.asset";
 
         const float PlanetRadius = 10f;
         static readonly Vector3 PlanetPos = new Vector3(0f, -10f, 0f);   // surface top at y = 0
         static readonly Color Background = new Color(0.08f, 0.09f, 0.15f);
 
+        // Level_01's obstacles from the old angle list, migrated into Layout_01.
+        static readonly (float angle, HazardType type)[] Level01Obstacles =
+        {
+            (60f, HazardType.Spike), (130f, HazardType.Hole), (200f, HazardType.Spike),
+            (250f, HazardType.Spike), (310f, HazardType.Hole),
+        };
+        // (angle, height above surface). 0.5 = reachable on the ground, 2.5 = needs a jump.
+        static readonly (float angle, float height)[][] Level01Waves =
+        {
+            new[] { (20f, 0.5f), (35f, 0.5f), (85f, 2.5f), (100f, 0.5f), (165f, 0.5f) },
+            new[] { (180f, 0.5f), (225f, 2.5f), (275f, 0.5f), (290f, 2.5f), (340f, 0.5f) },
+        };
+
         // Sprites used in the research scenes (GUID + sub-asset id), so the look stays the same.
         const string RobotSpriteGuid = "207ee8102dd4143d288186ef0be518ee";  const long RobotSpriteId = -9095717837082945937;
         const string CircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b"; const long CircleSpriteId = -2413806693520163455;
         const string SquareSpriteGuid = "311925a002f4447b3a28927169b83ea6"; const long SquareSpriteId = 7482667652216324306;
+
+        struct GameAssets
+        {
+            public GameObject planet, robot, spike, hole, collectible;
+            public LevelData level;
+        }
+
+        // ================= Menu items =================
 
         [MenuItem("Tools/Open Eye/Build Game Scene")]
         public static void Build()
@@ -40,20 +62,63 @@ namespace OpenEye.EditorTools
                 !EditorUtility.DisplayDialog("Open Eye", $"{ScenePath} already exists. Rebuild it?\n(Prefabs and level assets are kept.)", "Rebuild", "Cancel"))
                 return;
 
-            foreach (var dir in new[] { PrefabDir, SceneDir, LevelDir, MaterialDir }) EnsureFolder(dir);
-
-            var noFriction = GetOrCreateNoFriction();
-            var planetPrefab = GetOrCreate(PrefabDir + "/Planet.prefab", BuildPlanet);
-            var robotPrefab = GetOrCreate(PrefabDir + "/Robot.prefab", () => BuildRobot(noFriction));
-            var spikePrefab = GetOrCreate(PrefabDir + "/Spike.prefab", BuildSpike);
-            var holePrefab = GetOrCreate(PrefabDir + "/Hole.prefab", BuildHole);
-            var level = GetOrCreateLevel();
-
-            BuildScene(planetPrefab, robotPrefab, spikePrefab, holePrefab, level);
+            var assets = EnsureAssets();
+            BuildScene(assets);
             Debug.Log("[Open Eye] Game scene built: " + ScenePath);
         }
 
-        // ---------------- Prefabs ----------------
+        [MenuItem("Tools/Open Eye/Add Missing Pieces")]
+        public static void AddMissing()
+        {
+            var assets = EnsureAssets();
+
+            var gm = Object.FindAnyObjectByType<GameManager>();
+            if (gm == null)
+            {
+                Debug.Log("[Open Eye] Assets are up to date. Open the Game scene and run this again to add missing scene objects.");
+                return;
+            }
+
+            if (gm.GetComponent<ProgressionTracker>() == null)
+            {
+                gm.gameObject.AddComponent<ProgressionTracker>();
+                Debug.Log("[Open Eye] Added ProgressionTracker to " + gm.name);
+            }
+
+            var ui = Object.FindAnyObjectByType<GameUI>();
+            if (ui == null) ui = CreateCanvas();
+            EnsureUI(ui);
+
+            var scene = gm.gameObject.scene;
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[Open Eye] Scene updated and saved: " + scene.path);
+        }
+
+        // ================= Assets (create only if missing) =================
+
+        static GameAssets EnsureAssets()
+        {
+            foreach (var dir in new[] { PrefabDir, SceneDir, LevelDir, MaterialDir }) EnsureFolder(dir);
+
+            var noFriction = GetOrCreateNoFriction();
+            var a = new GameAssets
+            {
+                planet = GetOrCreate(PrefabDir + "/Planet.prefab", BuildPlanet),
+                robot = GetOrCreate(PrefabDir + "/Robot.prefab", () => BuildRobot(noFriction)),
+                spike = GetOrCreate(PrefabDir + "/Spike.prefab", BuildSpike),
+                hole = GetOrCreate(PrefabDir + "/Hole.prefab", BuildHole),
+                collectible = GetOrCreate(PrefabDir + "/Collectible.prefab", BuildCollectible),
+            };
+
+            // Older Spike/Hole prefabs were made before PlanetSnap existed: add it (nothing else changes).
+            AddComponentIfMissing<PlanetSnap>(PrefabDir + "/Spike.prefab");
+            AddComponentIfMissing<PlanetSnap>(PrefabDir + "/Hole.prefab");
+
+            var layout = GetOrCreateLayout(a);
+            a.level = GetOrCreateLevel(layout);
+            return a;
+        }
 
         static GameObject BuildPlanet()
         {
@@ -100,11 +165,11 @@ namespace OpenEye.EditorTools
 
         static GameObject BuildSpike()
         {
-            // Root = point on the ground. Visual + trigger sit above it.
+            // Root = point on the ground. Visual + trigger sit fully above it (drilling passes under).
             var go = NewHazardRoot("Spike", HazardType.Spike);
             var visual = new GameObject("Visual");
             visual.transform.SetParent(go.transform, false);
-            visual.transform.localPosition = new Vector3(0f, 0.45f, 0f);   // slightly sunk into the ground
+            visual.transform.localPosition = new Vector3(0f, 0.5f, 0f);
             var sr = visual.AddComponent<SpriteRenderer>();
             sr.sprite = LoadSprite(SquareSpriteGuid, SquareSpriteId, "UI/Skin/UISprite.psd");
             sr.color = new Color(0.98f, 0.62f, 0.21f);
@@ -130,13 +195,13 @@ namespace OpenEye.EditorTools
             sr.sortingOrder = 1;
             FitSprite(visual.transform, sr.sprite, new Vector2(1.6f, 0.8f));
 
-            // Trigger zone: covers where the robot's feet are when grounded. Only counts while grounded.
+            // Trigger zone just above the surface: only counts while grounded.
             var zone = new GameObject("Zone");
             zone.transform.SetParent(go.transform, false);
             var box = zone.AddComponent<BoxCollider2D>();
             box.isTrigger = true;
-            box.size = new Vector2(1.2f, 0.6f);   // a bit narrower than the visual = forgiving edges
-            box.offset = new Vector2(0f, 0.2f);
+            box.size = new Vector2(1.2f, 0.6f);
+            box.offset = new Vector2(0f, 0.32f);
             return go;
         }
 
@@ -148,45 +213,103 @@ namespace OpenEye.EditorTools
             var so = new SerializedObject(hazard);
             so.FindProperty("type").enumValueIndex = (int)type;
             so.ApplyModifiedPropertiesWithoutUndo();
+            go.AddComponent<PlanetSnap>();
             return go;
         }
 
-        // ---------------- Level ----------------
-
-        static LevelData GetOrCreateLevel()
+        static GameObject BuildCollectible()
         {
-            string path = LevelDir + "/Level_01.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<LevelData>(path);
-            if (existing != null) return existing;
-
-            var level = ScriptableObject.CreateInstance<LevelData>();
-            level.levelName = "Level 1";
-            level.rotationSpeed = 50f;
-            level.obstacles = new List<ObstacleEntry>
-            {
-                new ObstacleEntry { angle = 60f,  type = HazardType.Spike },
-                new ObstacleEntry { angle = 130f, type = HazardType.Hole },
-                new ObstacleEntry { angle = 200f, type = HazardType.Spike },
-                new ObstacleEntry { angle = 250f, type = HazardType.Spike },
-                new ObstacleEntry { angle = 310f, type = HazardType.Hole },
-            };
-            AssetDatabase.CreateAsset(level, path);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.ImportAsset(path);
-            // Reload from disk: the in-memory instance can lose its asset link, leaving the scene reference empty.
-            return AssetDatabase.LoadAssetAtPath<LevelData>(path);
+            // Placeholder: yellow circle. Pivot = centre, so PlanetSnap height = height of its centre.
+            var go = new GameObject("Collectible");
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = LoadSprite(CircleSpriteGuid, CircleSpriteId, "UI/Skin/Knob.psd");
+            sr.color = new Color(1f, 0.85f, 0.2f);
+            sr.sortingOrder = 4;
+            FitSprite(go.transform, sr.sprite, new Vector2(0.6f, 0.6f));
+            var col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            if (sr.sprite != null) col.radius = sr.sprite.bounds.extents.x;
+            go.AddComponent<PlanetSnap>();
+            go.AddComponent<Collectible>();
+            return go;
         }
 
-        // ---------------- Scene ----------------
+        static LevelLayout GetOrCreateLayout(GameAssets a)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<LevelLayout>(LayoutPath);
+            if (existing != null) return existing;
 
-        static void BuildScene(GameObject planetPrefab, GameObject robotPrefab, GameObject spikePrefab, GameObject holePrefab, LevelData level)
+            var root = new GameObject("Layout_01");
+            root.AddComponent<LevelLayout>();   // default planetRadius = 10
+
+            var obstacles = new GameObject("Obstacles");
+            obstacles.transform.SetParent(root.transform, false);
+            foreach (var (angle, type) in Level01Obstacles)
+                PlaceInstance(type == HazardType.Hole ? a.hole : a.spike, obstacles.transform, angle, 0f);
+
+            for (int w = 0; w < Level01Waves.Length; w++)
+            {
+                var wave = new GameObject($"Wave {w + 1}");
+                wave.transform.SetParent(root.transform, false);
+                wave.AddComponent<CollectibleWave>();
+                foreach (var (angle, height) in Level01Waves[w])
+                    PlaceInstance(a.collectible, wave.transform, angle, height);
+            }
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, LayoutPath);
+            Object.DestroyImmediate(root);
+            Debug.Log("[Open Eye] Created " + LayoutPath);
+            return prefab.GetComponent<LevelLayout>();
+        }
+
+        static void PlaceInstance(GameObject prefab, Transform parent, float angle, float height)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            var snap = go.GetComponent<PlanetSnap>();
+            if (snap == null) snap = go.AddComponent<PlanetSnap>();
+            snap.Set(angle, height);
+            go.name = $"{prefab.name} {angle:0}°";
+        }
+
+        static LevelData GetOrCreateLevel(LevelLayout layout)
+        {
+            var level = AssetDatabase.LoadAssetAtPath<LevelData>(LevelPath);
+            if (level != null)
+            {
+                // Only fill in what's empty; never change values you've set.
+                if (level.layoutPrefab == null)
+                {
+                    level.layoutPrefab = layout;
+                    EditorUtility.SetDirty(level);   // re-saving also drops the old obstacle list from the file
+                    AssetDatabase.SaveAssets();
+                    Debug.Log($"[Open Eye] {LevelPath}: layoutPrefab set to {layout.name}");
+                }
+                return level;
+            }
+
+            level = ScriptableObject.CreateInstance<LevelData>();
+            level.levelName = "Level 1";
+            level.rotationSpeed = 50f;
+            level.requiredParts = 10;
+            level.abilities = Abilities.Jump | Abilities.Drill;
+            level.layoutPrefab = layout;
+            AssetDatabase.CreateAsset(level, LevelPath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(LevelPath);
+            // Reload from disk: the in-memory instance can lose its asset link, leaving the scene reference empty.
+            return AssetDatabase.LoadAssetAtPath<LevelData>(LevelPath);
+        }
+
+        // ================= Scene =================
+
+        static void BuildScene(GameAssets a)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var planet = (GameObject)PrefabUtility.InstantiatePrefab(planetPrefab);
+            var planet = (GameObject)PrefabUtility.InstantiatePrefab(a.planet);
             planet.transform.position = PlanetPos;
 
-            var robot = (GameObject)PrefabUtility.InstantiatePrefab(robotPrefab);
+            var robot = (GameObject)PrefabUtility.InstantiatePrefab(a.robot);
             robot.transform.position = new Vector3(0f, 1f, 0f);
             SetRef(robot.GetComponent<RobotController>(), "planetCollider", planet.GetComponent<CircleCollider2D>());
 
@@ -201,36 +324,32 @@ namespace OpenEye.EditorTools
             camGo.AddComponent<AudioListener>();
             SetRef(camGo.AddComponent<CameraFraming>(), "target", robot.transform);
 
-            // Game manager + level spawner
+            // Game manager + level spawner + progression
             var gmGo = new GameObject("GameManager");
             gmGo.AddComponent<GameManager>();
             var spawner = gmGo.AddComponent<LevelSpawner>();
             var sso = new SerializedObject(spawner);
-            sso.FindProperty("level").objectReferenceValue = level;
+            sso.FindProperty("level").objectReferenceValue = a.level;
             sso.FindProperty("planet").objectReferenceValue = planet.GetComponent<Planet>();
-            var list = sso.FindProperty("prefabs");
-            list.arraySize = 2;
-            SetPrefabEntry(list.GetArrayElementAtIndex(0), HazardType.Spike, spikePrefab);
-            SetPrefabEntry(list.GetArrayElementAtIndex(1), HazardType.Hole, holePrefab);
             sso.ApplyModifiedPropertiesWithoutUndo();
+            gmGo.AddComponent<ProgressionTracker>();
 
-            BuildUI();
+            EnsureUI(CreateCanvas());
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettingsFirst(ScenePath);
         }
 
-        static void SetPrefabEntry(SerializedProperty element, HazardType type, GameObject prefab)
-        {
-            element.FindPropertyRelative("type").enumValueIndex = (int)type;
-            element.FindPropertyRelative("prefab").objectReferenceValue = prefab.GetComponent<Hazard>();
-        }
+        // ================= UI (adds only what's missing) =================
 
-        static void BuildUI()
+        static GameUI CreateCanvas()
         {
-            var es = new GameObject("EventSystem");
-            es.AddComponent<EventSystem>();
-            es.AddComponent<InputSystemUIInputModule>();
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<InputSystemUIInputModule>();
+            }
 
             var canvasGo = new GameObject("Canvas");
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -240,36 +359,84 @@ namespace OpenEye.EditorTools
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
+            return canvasGo.AddComponent<GameUI>();
+        }
 
-            // Lives (top-left)
-            var lives = NewText(canvasGo.transform, "LivesText", "Lives: 3", 56, TextAnchor.UpperLeft);
-            var lrt = lives.rectTransform;
-            lrt.anchorMin = lrt.anchorMax = lrt.pivot = new Vector2(0f, 1f);
-            lrt.anchoredPosition = new Vector2(40f, -30f);
-            lrt.sizeDelta = new Vector2(500f, 80f);
+        static void EnsureUI(GameUI ui)
+        {
+            Transform canvas = ui.transform;
 
-            // Start panel
-            var start = NewPanel(canvasGo.transform, "StartPanel");
-            Place(NewText(start.transform, "Title", "OPEN EYE", 140, TextAnchor.MiddleCenter).rectTransform, 220f, 200f);
-            Place(NewText(start.transform, "Hint", "W / Space / Tap to jump  ·  S to slam", 44, TextAnchor.MiddleCenter).rectTransform, 40f, 80f);
-            var startBtn = NewButton(start.transform, "StartButton", "START");
-            Place((RectTransform)startBtn.transform, -140f, 110f, 380f);
+            var lives = FindOrCreate(canvas, "LivesText", () => CornerText(canvas, "LivesText", "Lives: 3", -30f));
+            var parts = FindOrCreate(canvas, "PartsText", () => CornerText(canvas, "PartsText", "Parts: 0/10", -110f));
 
-            // Game over panel
-            var over = NewPanel(canvasGo.transform, "GameOverPanel");
-            Place(NewText(over.transform, "Title", "GAME OVER", 120, TextAnchor.MiddleCenter).rectTransform, 160f, 180f);
-            var restartBtn = NewButton(over.transform, "RestartButton", "RESTART");
-            Place((RectTransform)restartBtn.transform, -80f, 110f, 380f);
-            over.SetActive(false);
+            var start = FindOrCreate(canvas, "StartPanel", () =>
+            {
+                var p = NewPanel(canvas, "StartPanel");
+                Place(NewText(p.transform, "Title", "OPEN EYE", 140, TextAnchor.MiddleCenter).rectTransform, 220f, 200f);
+                Place(NewText(p.transform, "Hint", "W / Tap to jump  ·  S to slam  ·  Space to drill", 44, TextAnchor.MiddleCenter).rectTransform, 40f, 80f);
+                Place((RectTransform)NewButton(p.transform, "StartButton", "START").transform, -140f, 110f, 380f);
+                return p.transform;
+            });
 
-            var ui = canvasGo.AddComponent<GameUI>();
+            var over = FindOrCreate(canvas, "GameOverPanel", () =>
+            {
+                var p = NewPanel(canvas, "GameOverPanel");
+                Place(NewText(p.transform, "Title", "GAME OVER", 120, TextAnchor.MiddleCenter).rectTransform, 160f, 180f);
+                Place((RectTransform)NewButton(p.transform, "RestartButton", "RESTART").transform, -80f, 110f, 380f);
+                p.SetActive(false);
+                return p.transform;
+            });
+
+            var complete = FindOrCreate(canvas, "LayerCompletePanel", () =>
+            {
+                var p = NewPanel(canvas, "LayerCompletePanel");
+                Place(NewText(p.transform, "Title", "LAYER COMPLETE", 120, TextAnchor.MiddleCenter).rectTransform, 160f, 180f);
+                Place((RectTransform)NewButton(p.transform, "RestartButton", "RESTART").transform, -80f, 110f, 380f);
+                p.SetActive(false);
+                return p.transform;
+            });
+
+            // Wire only empty fields, so anything you've re-assigned by hand is kept.
             var so = new SerializedObject(ui);
-            so.FindProperty("startPanel").objectReferenceValue = start;
-            so.FindProperty("gameOverPanel").objectReferenceValue = over;
-            so.FindProperty("livesText").objectReferenceValue = lives;
-            so.FindProperty("startButton").objectReferenceValue = startBtn;
-            so.FindProperty("restartButton").objectReferenceValue = restartBtn;
+            SetIfEmpty(so, "startPanel", start.gameObject);
+            SetIfEmpty(so, "gameOverPanel", over.gameObject);
+            SetIfEmpty(so, "layerCompletePanel", complete.gameObject);
+            SetIfEmpty(so, "livesText", lives.GetComponent<Text>());
+            SetIfEmpty(so, "partsText", parts.GetComponent<Text>());
+            SetIfEmpty(so, "startButton", FindButton(start, "StartButton"));
+            SetIfEmpty(so, "restartButton", FindButton(over, "RestartButton"));
+            SetIfEmpty(so, "layerRestartButton", FindButton(complete, "RestartButton"));
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static Transform FindOrCreate(Transform parent, string name, System.Func<Transform> create)
+        {
+            var t = parent.Find(name);
+            if (t != null) return t;
+            Debug.Log($"[Open Eye] Added UI: {name}");
+            return create();
+        }
+
+        static Transform CornerText(Transform canvas, string name, string content, float y)
+        {
+            var t = NewText(canvas, name, content, 56, TextAnchor.UpperLeft);
+            var rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(40f, y);
+            rt.sizeDelta = new Vector2(500f, 80f);
+            return t.transform;
+        }
+
+        static Button FindButton(Transform panel, string name)
+        {
+            var t = panel.Find(name);
+            return t != null ? t.GetComponent<Button>() : null;
+        }
+
+        static void SetIfEmpty(SerializedObject so, string field, Object value)
+        {
+            var p = so.FindProperty(field);
+            if (p != null && p.objectReferenceValue == null && value != null) p.objectReferenceValue = value;
         }
 
         static GameObject NewPanel(Transform parent, string name)
@@ -321,7 +488,7 @@ namespace OpenEye.EditorTools
             rt.sizeDelta = new Vector2(width, height);
         }
 
-        // ---------------- Helpers ----------------
+        // ================= Helpers =================
 
         static GameObject GetOrCreate(string path, System.Func<GameObject> build)
         {
@@ -330,7 +497,20 @@ namespace OpenEye.EditorTools
             var temp = build();
             var prefab = PrefabUtility.SaveAsPrefabAsset(temp, path);
             Object.DestroyImmediate(temp);
+            Debug.Log("[Open Eye] Created " + path);
             return prefab;
+        }
+
+        static void AddComponentIfMissing<T>(string prefabPath) where T : Component
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (asset == null || asset.GetComponent<T>() != null) return;
+
+            var contents = PrefabUtility.LoadPrefabContents(prefabPath);
+            contents.AddComponent<T>();
+            PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            PrefabUtility.UnloadPrefabContents(contents);
+            Debug.Log($"[Open Eye] Added {typeof(T).Name} to {prefabPath}");
         }
 
         static PhysicsMaterial2D GetOrCreateNoFriction()
@@ -383,7 +563,7 @@ namespace OpenEye.EditorTools
 
         static void AddSceneToBuildSettingsFirst(string path)
         {
-            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             scenes.RemoveAll(s => s.path == path);
             scenes.Insert(0, new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = scenes.ToArray();

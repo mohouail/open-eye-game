@@ -1,11 +1,21 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace OpenEye
 {
+    [Flags]
+    public enum Abilities
+    {
+        None  = 0,
+        Jump  = 1 << 0,
+        Drill = 1 << 1,
+        Swim  = 1 << 2,
+        Dash  = 1 << 3,
+    }
+
     /// <summary>
-    /// One level = one asset. Create with Assets > Create > Open Eye > Level Data.
+    /// Settings for one level (layer). The obstacle/collectible placement lives in layoutPrefab,
+    /// which you edit visually in prefab mode. Create with Assets > Create > Open Eye > Level Data.
     /// </summary>
     [CreateAssetMenu(fileName = "Level_", menuName = "Open Eye/Level Data")]
     public class LevelData : ScriptableObject
@@ -15,17 +25,17 @@ namespace OpenEye
         [Tooltip("Planet spin in degrees per second. Higher = faster level.")]
         public float rotationSpeed = 50f;
 
-        public List<ObstacleEntry> obstacles = new List<ObstacleEntry>();
-    }
+        [Tooltip("Parts to collect to complete the layer.")]
+        [Min(0)] public int requiredParts = 10;
 
-    [Serializable]
-    public class ObstacleEntry
-    {
-        [Tooltip("Degrees ahead of the robot, measured clockwise from the top of the planet. " +
-                 "0 = under the robot, 90 = right edge (arrives after 90 / rotationSpeed seconds).")]
-        [Range(0f, 360f)] public float angle;
-        public HazardType type = HazardType.Spike;
-        [Tooltip("Extra distance above the surface (0 = sitting on the ground).")]
-        public float height;
+        public Color planetColor = new Color(0.35f, 0.75f, 0.55f);
+
+        [Tooltip("What the robot can do in this level.")]
+        public Abilities abilities = Abilities.Jump | Abilities.Drill;
+
+        [Tooltip("Prefab with a LevelLayout on its root, holding obstacles and collectible waves.")]
+        public LevelLayout layoutPrefab;
+
+        public bool Has(Abilities ability) => (abilities & ability) == ability;
     }
 }
