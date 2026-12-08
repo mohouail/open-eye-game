@@ -24,15 +24,15 @@ namespace OpenEye.EditorTools
         const string LayoutPath = LevelDir + "/Layout_01.prefab";
         const string LevelPath = LevelDir + "/Level_01.asset";
 
-        const float PlanetRadius = 10f;
-        static readonly Vector3 PlanetPos = new Vector3(0f, -10f, 0f);   // surface top at y = 0
+        // Planet size and camera framing live in ArtSetup (shared with Tools > Open Eye > Apply Art Pass).
+        const float PlanetRadius = ArtSetup.PlanetRadius;
         static readonly Color Background = new Color(0.08f, 0.09f, 0.15f);
 
         // Level_01's obstacles from the old angle list, migrated into Layout_01.
         static readonly (float angle, HazardType type)[] Level01Obstacles =
         {
             (60f, HazardType.Spike), (130f, HazardType.Hole), (200f, HazardType.Spike),
-            (250f, HazardType.Spike), (310f, HazardType.Hole),
+            (250f, HazardType.Spike), (310f, HazardType.Hole),   // Spike = the Barrel prefab
         };
         // (angle, height above surface). 0.5 = reachable on the ground, 2.5 = needs a jump.
         static readonly (float angle, float height)[][] Level01Waves =
@@ -42,13 +42,12 @@ namespace OpenEye.EditorTools
         };
 
         // Sprites used in the research scenes (GUID + sub-asset id), so the look stays the same.
-        const string RobotSpriteGuid = "207ee8102dd4143d288186ef0be518ee";  const long RobotSpriteId = -9095717837082945937;
         const string CircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b"; const long CircleSpriteId = -2413806693520163455;
         const string SquareSpriteGuid = "311925a002f4447b3a28927169b83ea6"; const long SquareSpriteId = 7482667652216324306;
 
         struct GameAssets
         {
-            public GameObject planet, robot, spike, hole, collectible;
+            public GameObject planet, robot, barrel, hole, collectible;
             public LevelData level;
         }
 
@@ -106,13 +105,13 @@ namespace OpenEye.EditorTools
             {
                 planet = GetOrCreate(PrefabDir + "/Planet.prefab", BuildPlanet),
                 robot = GetOrCreate(PrefabDir + "/Robot.prefab", () => BuildRobot(noFriction)),
-                spike = GetOrCreate(PrefabDir + "/Spike.prefab", BuildSpike),
+                barrel = GetOrCreate(PrefabDir + "/Barrel.prefab", BuildBarrel),
                 hole = GetOrCreate(PrefabDir + "/Hole.prefab", BuildHole),
                 collectible = GetOrCreate(PrefabDir + "/Collectible.prefab", BuildCollectible),
             };
 
-            // Older Spike/Hole prefabs were made before PlanetSnap existed: add it (nothing else changes).
-            AddComponentIfMissing<PlanetSnap>(PrefabDir + "/Spike.prefab");
+            // Older Barrel/Hole prefabs were made before PlanetSnap existed: add it (nothing else changes).
+            AddComponentIfMissing<PlanetSnap>(PrefabDir + "/Barrel.prefab");
             AddComponentIfMissing<PlanetSnap>(PrefabDir + "/Hole.prefab");
 
             var layout = GetOrCreateLayout(a);
@@ -135,21 +134,14 @@ namespace OpenEye.EditorTools
             var sr = body.AddComponent<SpriteRenderer>();
             sr.sprite = LoadSprite(CircleSpriteGuid, CircleSpriteId, "UI/Skin/Knob.psd");
             sr.color = new Color(0.35f, 0.75f, 0.55f);
-            FitSprite(body.transform, sr.sprite, new Vector2(PlanetRadius * 2f, PlanetRadius * 2f));
+            ArtSetup.SetupPlanet(go);
             return go;
         }
 
         static GameObject BuildRobot(PhysicsMaterial2D noFriction)
         {
+            // Root = logic + collider (pivot at the feet); art on the Visual child (ArtSetup).
             var go = new GameObject("Robot");
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = LoadSprite(RobotSpriteGuid, RobotSpriteId, "UI/Skin/UISprite.psd");
-            sr.sortingOrder = 5;
-            FitSprite(go.transform, sr.sprite, new Vector2(0.8f, 1f));
-
-            var box = go.AddComponent<BoxCollider2D>();
-            if (sr.sprite != null) { box.size = sr.sprite.bounds.size; box.offset = sr.sprite.bounds.center; }
-
             var rb = go.AddComponent<Rigidbody2D>();
             rb.gravityScale = 0f;
             rb.sharedMaterial = noFriction;
@@ -160,24 +152,15 @@ namespace OpenEye.EditorTools
 
             go.AddComponent<RobotController>();
             go.AddComponent<RobotHealth>();
+            ArtSetup.SetupRobot(go);
             return go;
         }
 
-        static GameObject BuildSpike()
+        static GameObject BuildBarrel()
         {
             // Root = point on the ground. Visual + trigger sit fully above it (drilling passes under).
-            var go = NewHazardRoot("Spike", HazardType.Spike);
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(go.transform, false);
-            visual.transform.localPosition = new Vector3(0f, 0.5f, 0f);
-            var sr = visual.AddComponent<SpriteRenderer>();
-            sr.sprite = LoadSprite(SquareSpriteGuid, SquareSpriteId, "UI/Skin/UISprite.psd");
-            sr.color = new Color(0.98f, 0.62f, 0.21f);
-            sr.sortingOrder = 2;
-            FitSprite(visual.transform, sr.sprite, new Vector2(0.6f, 1f));
-            var box = visual.AddComponent<BoxCollider2D>();
-            box.isTrigger = true;
-            if (sr.sprite != null) box.size = sr.sprite.bounds.size * 0.9f;   // a bit forgiving
+            var go = NewHazardRoot("Barrel", HazardType.Spike);
+            ArtSetup.SetupBarrel(go);
             return go;
         }
 
@@ -219,16 +202,9 @@ namespace OpenEye.EditorTools
 
         static GameObject BuildCollectible()
         {
-            // Placeholder: yellow circle. Pivot = centre, so PlanetSnap height = height of its centre.
+            // Fan. Root = centre of the item, so PlanetSnap height = height of its centre.
             var go = new GameObject("Collectible");
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = LoadSprite(CircleSpriteGuid, CircleSpriteId, "UI/Skin/Knob.psd");
-            sr.color = new Color(1f, 0.85f, 0.2f);
-            sr.sortingOrder = 4;
-            FitSprite(go.transform, sr.sprite, new Vector2(0.6f, 0.6f));
-            var col = go.AddComponent<CircleCollider2D>();
-            col.isTrigger = true;
-            if (sr.sprite != null) col.radius = sr.sprite.bounds.extents.x;
+            ArtSetup.SetupCollectible(go);   // Visual child + trigger
             go.AddComponent<PlanetSnap>();
             go.AddComponent<Collectible>();
             return go;
@@ -240,12 +216,12 @@ namespace OpenEye.EditorTools
             if (existing != null) return existing;
 
             var root = new GameObject("Layout_01");
-            root.AddComponent<LevelLayout>();   // default planetRadius = 10
+            root.AddComponent<LevelLayout>();   // default planetRadius = ArtSetup.PlanetRadius (18.96)
 
             var obstacles = new GameObject("Obstacles");
             obstacles.transform.SetParent(root.transform, false);
             foreach (var (angle, type) in Level01Obstacles)
-                PlaceInstance(type == HazardType.Hole ? a.hole : a.spike, obstacles.transform, angle, 0f);
+                PlaceInstance(type == HazardType.Hole ? a.hole : a.barrel, obstacles.transform, angle, 0f);
 
             for (int w = 0; w < Level01Waves.Length; w++)
             {
@@ -307,22 +283,26 @@ namespace OpenEye.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var planet = (GameObject)PrefabUtility.InstantiatePrefab(a.planet);
-            planet.transform.position = PlanetPos;
+            planet.transform.position = ArtSetup.PlanetPos;
 
             var robot = (GameObject)PrefabUtility.InstantiatePrefab(a.robot);
-            robot.transform.position = new Vector3(0f, 1f, 0f);
+            robot.transform.position = Vector3.zero;   // pivot = feet, on the surface
             SetRef(robot.GetComponent<RobotController>(), "planetCollider", planet.GetComponent<CircleCollider2D>());
 
             // Camera
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
-            camGo.transform.position = new Vector3(0f, 1.5f, -10f);
+            camGo.transform.position = ArtSetup.CameraPos;
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 5f;
+            cam.orthographicSize = ArtSetup.CameraOrthoSize;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Background;
             camGo.AddComponent<AudioListener>();
-            SetRef(camGo.AddComponent<CameraFraming>(), "target", robot.transform);
+            var framing = camGo.AddComponent<CameraFraming>();
+            SetRef(framing, "target", robot.transform);
+            var fso = new SerializedObject(framing);
+            fso.FindProperty("orthographicSize").floatValue = ArtSetup.CameraOrthoSize;
+            fso.ApplyModifiedPropertiesWithoutUndo();
 
             // Game manager + level spawner + progression
             var gmGo = new GameObject("GameManager");

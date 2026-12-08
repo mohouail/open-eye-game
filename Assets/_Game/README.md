@@ -6,16 +6,34 @@
 _Game/
   Scripts/
     Core/    GameManager (lives, game state, events), ProgressionTracker (parts, waves), CameraFraming
-    Player/  RobotController (jump/drill state machine), RobotHealth (hits, invincibility)
-    World/   Planet (spin), Hazard (Spike / Hole / Trench), Trench (dug gap), Collectible, CollectibleWave
+    Player/  RobotController (jump/drill state machine), RobotHealth (hits, invincibility), RobotVisual (run/drill sprite)
+    World/   Planet (spin), Hazard (Spike = Barrel prefab / Hole / Trench), Trench (dug gap), Collectible, CollectibleWave
     Level/   LevelData (settings), LevelLayout (layout prefab root), PlanetSnap, LevelSpawner
     UI/      GameUI
-    Editor/  GameSetupBuilder (Tools > Open Eye > Build Game Scene / Add Missing Pieces)
+    Editor/  GameSetupBuilder (Tools > Open Eye > Build Game Scene / Add Missing Pieces),
+             ArtSetup (art sizes, import settings; Tools > Open Eye > Apply Art Pass)
+  Art/       Characters/ (robot_run, robot_drill), Collectibles/ (fan), Obstacles/ (barrel),
+             Projectiles/ (meteor), Sprite_2x.preset
   Resources/Shaders/  TrenchUnlit (mesh shader for trenches)
-  Prefabs/   Planet, Robot, Spike, Hole, Collectible
+  Prefabs/   Planet, Robot, Barrel, Hole, Collectible
   Levels/    Level_01.asset + Layout_01.prefab, ...
   Scenes/    Game.unity
 ```
+
+## Art
+
+**All art is exported @2x and imported at PPU 200.**
+
+- The artboards are 1920x1080 and the camera is Orthographic Size 5.4, so 1 unit = 100 design px.
+  An @2x PNG at PPU 200 therefore shows at its design size without any scaling.
+- `Art/Sprite_2x.preset` is the Preset Manager default for PNGs under `Art/` (Sprite, Single,
+  pivot Bottom Center, no compression, Bilinear, max 4096, PPU 200). New sprites need no manual setup.
+  Exceptions set by hand: `barrel.png` (a 1x export, PPU 100, until `barrel@2x.png` replaces it)
+  and `meteor@2x.png` (pivot Center).
+- Prefabs: logic and colliders on the **root**, art on a child named **Visual**. Never scale a prefab
+  root, and don't scale Visual children to fix sizes: PPU sets the size. (The planet's placeholder
+  circle is the one exception until the planet art arrives.)
+- The planet radius is 18.96 (1896 px in the design doc). The surface top is at y = 0, the camera at y = 1.17.
 
 ## Controls (Input Actions, project-wide `InputSystem_Actions`)
 
@@ -97,13 +115,13 @@ A level is two assets: a **LevelData** (settings) and a **layout prefab** (where
 1. **Layout:** duplicate `Levels/Layout_01.prefab` (Ctrl+D) and open it (double-click).
    - The gizmos show the planet outline (green), the trench depth (orange), angle ticks every 10°
      (labels every 30°, clockwise from the top) and where the robot starts (cyan box at 0°).
-   - Add obstacles by dragging `Prefabs/Spike` or `Prefabs/Hole` into the layout (under `Obstacles`).
+   - Add obstacles by dragging `Prefabs/Barrel` or `Prefabs/Hole` into the layout (under `Obstacles`).
    - Add collectibles by dragging `Prefabs/Collectible` into a `Wave N` object. For a new wave, create an
      empty child named `Wave 3` and add a `CollectibleWave` component.
    - Placing: every item has a **PlanetSnap**. Drag it in the Scene view and it snaps to the surface at the
      nearest angle, facing outward; or type `angle` (90 = right edge) and `heightAboveSurface` in the
      Inspector. Collectibles at height 0.5 are reachable on the ground, 2.5 needs a jump.
-   - Keep `LevelLayout.planetRadius` equal to the Planet's radius (10). The game warns if they differ.
+   - Keep `LevelLayout.planetRadius` equal to the Planet's radius (18.96). The game warns if they differ.
 2. **Settings:** `Assets > Create > Open Eye > Level Data`. Set `rotationSpeed`, `requiredParts`,
    `planetColor`, `abilities` (Drill is ignored if it isn't ticked) and drag your layout into `layoutPrefab`.
 3. Drag the LevelData into `LevelSpawner.level` on the GameManager object.

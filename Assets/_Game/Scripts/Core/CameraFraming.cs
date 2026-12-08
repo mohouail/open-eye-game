@@ -4,7 +4,7 @@ namespace OpenEye
 {
     /// <summary>
     /// Keeps the robot horizontally centred. The camera's height (vertical framing) is left as placed
-    /// in the scene. Orthographic size is exposed here so you can zoom out to see more of the planet.
+    /// in the scene. Orthographic size 5.4 = 1 unit per 100 px at 1080p, matching the 1920x1080 artboards.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [ExecuteAlways]
@@ -13,7 +13,7 @@ namespace OpenEye
         [SerializeField] Transform target;
         [Tooltip("Half the visible height in world units. Bigger = zoomed out.")]
         [Min(0.1f)]
-        [SerializeField] float orthographicSize = 5f;
+        [SerializeField] float orthographicSize = 5.4f;
 
         Camera cam;
 

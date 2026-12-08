@@ -8,10 +8,10 @@ namespace OpenEye
     /// </summary>
     public class LevelLayout : MonoBehaviour
     {
-        [Tooltip("Must match the Planet's radius in the game scene.")]
-        [SerializeField] float planetRadius = 10f;
+        [Tooltip("Must match the Planet's radius in the game scene (18.96 = 1896 px in the design doc).")]
+        [SerializeField] float planetRadius = 18.96f;
         [Tooltip("Preview only: how deep the robot's trench goes (2 x robot collider height).")]
-        [SerializeField] float trenchDepthPreview = 2f;
+        [SerializeField] float trenchDepthPreview = 3.1f;
 
         public float PlanetRadius => planetRadius;
 
@@ -41,9 +41,9 @@ namespace OpenEye
 #endif
             }
 
-            // Where the robot stands when the level starts
+            // Where the robot stands when the level starts (its collider: 0.7 x 1.55, feet on the surface)
             Gizmos.color = Color.cyan;
-            Gizmos.DrawWireCube(new Vector3(0f, planetRadius + 0.5f, 0f), new Vector3(0.8f, 1f, 0f));
+            Gizmos.DrawWireCube(new Vector3(0f, planetRadius + 0.775f, 0f), new Vector3(0.7f, 1.55f, 0f));
         }
 
         static Vector3 Dir(float angleDeg)
