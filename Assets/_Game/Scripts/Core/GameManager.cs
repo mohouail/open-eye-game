@@ -6,10 +6,13 @@ using UnityEngine.SceneManagement;
 namespace OpenEye
 {
     // New values go at the END.
-    public enum GameState { Ready, Playing, GameOver, LayerComplete }
+    public enum GameState { Ready, Playing, GameOver, LayerComplete, Paused }
+
+    public enum GameOverReason { OutOfLives, TimeUp }
 
     /// <summary>
-    /// Owns the game loop (Ready -> Playing -> GameOver / LayerComplete) and the player's lives.
+    /// Owns the game loop (Ready -> Playing -> GameOver / LayerComplete, plus Paused), the player's lives
+    /// and the countdown.
     /// Other scripts listen to its events instead of talking to each other directly.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -23,7 +26,12 @@ namespace OpenEye
         public GameState State { get; private set; } = GameState.Ready;
         public int Lives { get; private set; }
 
-        /// <summary>Frame the game switched to Playing. The robot ignores that frame's jump press.</summary>
+        /// <summary>Seconds left in the level (LevelData.timeLimit). Only runs while Playing.</summary>
+        public float TimeLeft { get; private set; }
+        /// <summary>Why the game ended. Only meaningful in GameOver.</summary>
+        public GameOverReason OverReason { get; private set; }
+
+        /// <summary>Frame the game switched to Playing (start or resume). The robot ignores that frame's jump press.</summary>
         public int PlayingStartedFrame { get; private set; } = -1;
 
         public event Action<GameState> OnStateChanged;
@@ -33,28 +41,50 @@ namespace OpenEye
         public event Action OnLayerComplete;
 
         InputAction jumpAction;
+        InputAction pauseAction;
+        GameState stateBeforePause;
         float endTime;
 
         void Awake()
         {
             Instance = this;
+            Time.timeScale = 1f;   // in case the last scene was left while paused
             Lives = startingLives;
             jumpAction = InputSystem.actions.FindAction("Player/Jump", throwIfNotFound: true);
+            pauseAction = InputSystem.actions.FindAction("Player/Pause", throwIfNotFound: true);
         }
 
         void OnDestroy()
         {
-            if (Instance == this) Instance = null;
+            if (Instance != this) return;
+            Instance = null;
+            Time.timeScale = 1f;
         }
 
         void Start()
         {
+            var level = LevelSpawner.ActiveLevel;
+            TimeLeft = level != null ? level.timeLimit : 480f;
             OnLivesChanged?.Invoke(Lives);
             OnStateChanged?.Invoke(State);
         }
 
         void Update()
         {
+            if (pauseAction.WasPressedThisFrame())
+            {
+                if (State == GameState.Paused) Resume();
+                else Pause();
+                return;
+            }
+
+            if (State == GameState.Playing)
+            {
+                TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
+                if (TimeLeft <= 0f) EndGame(GameOverReason.TimeUp);
+                return;
+            }
+
             // "Press jump to start / restart" so keyboard, gamepad and touch all work without clicking a button.
             if (!jumpAction.WasPressedThisFrame()) return;
 
@@ -74,6 +104,23 @@ namespace OpenEye
             SetState(GameState.Playing);
         }
 
+        /// <summary>Freezes the game. Only while Playing: there is nothing to pause on the other screens.</summary>
+        public void Pause()
+        {
+            if (State != GameState.Playing) return;
+            stateBeforePause = State;
+            Time.timeScale = 0f;
+            SetState(GameState.Paused);
+        }
+
+        public void Resume()
+        {
+            if (State != GameState.Paused) return;
+            Time.timeScale = 1f;
+            PlayingStartedFrame = Time.frameCount;   // the press that closed the menu must not make the robot jump
+            SetState(stateBeforePause);
+        }
+
         public void LoseLife()
         {
             if (State != GameState.Playing) return;
@@ -82,12 +129,15 @@ namespace OpenEye
             OnLifeLost?.Invoke();
             OnLivesChanged?.Invoke(Lives);
 
-            if (Lives == 0)
-            {
-                endTime = Time.unscaledTime;
-                SetState(GameState.GameOver);
-                OnGameOver?.Invoke();
-            }
+            if (Lives == 0) EndGame(GameOverReason.OutOfLives);
+        }
+
+        void EndGame(GameOverReason reason)
+        {
+            OverReason = reason;
+            endTime = Time.unscaledTime;
+            SetState(GameState.GameOver);
+            OnGameOver?.Invoke();
         }
 
         /// <summary>All required parts collected. Stops the planet and input, like GameOver.</summary>
@@ -101,6 +151,7 @@ namespace OpenEye
 
         public void Restart()
         {
+            Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 

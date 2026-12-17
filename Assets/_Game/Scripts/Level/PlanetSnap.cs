@@ -14,7 +14,7 @@ namespace OpenEye
     {
         [Tooltip("Degrees clockwise from the top of the planet. 90 = right edge.")]
         [SerializeField] float angle;
-        [Tooltip("Distance of this object's pivot above the surface. 0 = on the ground.")]
+        [Tooltip("Distance of this object's pivot above the surface. 0 = on the ground, negative = buried (reachable only by drilling).")]
         [SerializeField] float heightAboveSurface;
 
         public float Angle => angle;
@@ -45,7 +45,7 @@ namespace OpenEye
             if (layout == null) return;
             Vector3 local = layout.transform.InverseTransformPoint(transform.position);
             angle = Mathf.Repeat(Mathf.Atan2(local.x, local.y) * Mathf.Rad2Deg, 360f);
-            heightAboveSurface = Mathf.Max(0f, local.magnitude - layout.PlanetRadius);
+            heightAboveSurface = local.magnitude - layout.PlanetRadius;   // negative = buried
         }
 
         void OnValidate()

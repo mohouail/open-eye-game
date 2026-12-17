@@ -2,9 +2,6 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
-using UnityEngine.UI;
 
 namespace OpenEye.EditorTools
 {
@@ -28,21 +25,16 @@ namespace OpenEye.EditorTools
         const float PlanetRadius = ArtSetup.PlanetRadius;
         static readonly Color Background = new Color(0.08f, 0.09f, 0.15f);
 
-        // Level_01's obstacles from the old angle list, migrated into Layout_01.
-        static readonly (float angle, HazardType type)[] Level01Obstacles =
-        {
-            (60f, HazardType.Spike), (130f, HazardType.Hole), (200f, HazardType.Spike),
-            (250f, HazardType.Spike), (310f, HazardType.Hole),   // Spike = the Barrel prefab
-        };
-        // (angle, height above surface). 0.5 = reachable on the ground, 2.5 = needs a jump.
+        // Layout_01 barrels: every 30 degrees from 105, so the opening stretch is empty.
+        static readonly float[] Level01Barrels = { 105f, 135f, 165f, 195f, 225f, 255f, 285f, 315f, 345f };
+        // (angle, height of the fan's centre). 0.5 = run into it, above ~1.8 = needs a jump, negative = buried (drill).
         static readonly (float angle, float height)[][] Level01Waves =
         {
-            new[] { (20f, 0.5f), (35f, 0.5f), (85f, 2.5f), (100f, 0.5f), (165f, 0.5f) },
-            new[] { (180f, 0.5f), (225f, 2.5f), (275f, 0.5f), (290f, 2.5f), (340f, 0.5f) },
+            new[] { (18f, 0.5f), (90f, 2.2f), (162f, 2.6f), (234f, 2.4f), (306f, 2.4f) },
+            new[] { (54f, 3f), (126f, -1.9f), (198f, 2.8f), (270f, -2.3f), (342f, 2.6f) },
         };
 
-        // Sprites used in the research scenes (GUID + sub-asset id), so the look stays the same.
-        const string CircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b"; const long CircleSpriteId = -2413806693520163455;
+        // Sprite used in the research scenes (GUID + sub-asset id), for the Hole placeholder.
         const string SquareSpriteGuid = "311925a002f4447b3a28927169b83ea6"; const long SquareSpriteId = 7482667652216324306;
 
         struct GameAssets
@@ -84,9 +76,7 @@ namespace OpenEye.EditorTools
                 Debug.Log("[Open Eye] Added ProgressionTracker to " + gm.name);
             }
 
-            var ui = Object.FindAnyObjectByType<GameUI>();
-            if (ui == null) ui = CreateCanvas();
-            EnsureUI(ui);
+            if (Object.FindAnyObjectByType<GameUI>() == null) UIBuilder.AddUIToScene();
 
             var scene = gm.gameObject.scene;
             EditorSceneManager.MarkSceneDirty(scene);
@@ -131,9 +121,7 @@ namespace OpenEye.EditorTools
             // Visual is a child so the root stays at scale 1 (obstacles keep their real size).
             var body = new GameObject("Body");
             body.transform.SetParent(go.transform, false);
-            var sr = body.AddComponent<SpriteRenderer>();
-            sr.sprite = LoadSprite(CircleSpriteGuid, CircleSpriteId, "UI/Skin/Knob.psd");
-            sr.color = new Color(0.35f, 0.75f, 0.55f);
+            body.AddComponent<SpriteRenderer>();
             ArtSetup.SetupPlanet(go);
             return go;
         }
@@ -207,6 +195,7 @@ namespace OpenEye.EditorTools
             ArtSetup.SetupCollectible(go);   // Visual child + trigger
             go.AddComponent<PlanetSnap>();
             go.AddComponent<Collectible>();
+            GameplayPass.SetupCollectibleLook(go);
             return go;
         }
 
@@ -220,22 +209,38 @@ namespace OpenEye.EditorTools
 
             var obstacles = new GameObject("Obstacles");
             obstacles.transform.SetParent(root.transform, false);
-            foreach (var (angle, type) in Level01Obstacles)
-                PlaceInstance(type == HazardType.Hole ? a.hole : a.barrel, obstacles.transform, angle, 0f);
-
             for (int w = 0; w < Level01Waves.Length; w++)
             {
                 var wave = new GameObject($"Wave {w + 1}");
                 wave.transform.SetParent(root.transform, false);
                 wave.AddComponent<CollectibleWave>();
-                foreach (var (angle, height) in Level01Waves[w])
-                    PlaceInstance(a.collectible, wave.transform, angle, height);
             }
+            FillLevel01Layout(root, a.barrel, a.collectible);
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, LayoutPath);
             Object.DestroyImmediate(root);
             Debug.Log("[Open Eye] Created " + LayoutPath);
             return prefab.GetComponent<LevelLayout>();
+        }
+
+        /// <summary>Replaces everything in Obstacles, Wave 1 and Wave 2 with the Layout_01 design above.</summary>
+        internal static void FillLevel01Layout(GameObject root, GameObject barrel, GameObject collectible)
+        {
+            Transform obstacles = ClearedChild(root, "Obstacles");
+            foreach (float angle in Level01Barrels) PlaceInstance(barrel, obstacles, angle, 0f);
+
+            for (int w = 0; w < Level01Waves.Length; w++)
+            {
+                Transform wave = ClearedChild(root, $"Wave {w + 1}");
+                foreach (var (angle, height) in Level01Waves[w]) PlaceInstance(collectible, wave, angle, height);
+            }
+        }
+
+        static Transform ClearedChild(GameObject root, string name)
+        {
+            Transform t = root.transform.Find(name);
+            for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject);
+            return t;
         }
 
         static void PlaceInstance(GameObject prefab, Transform parent, float angle, float height)
@@ -265,7 +270,6 @@ namespace OpenEye.EditorTools
 
             level = ScriptableObject.CreateInstance<LevelData>();
             level.levelName = "Level 1";
-            level.rotationSpeed = 50f;
             level.requiredParts = 10;
             level.abilities = Abilities.Jump | Abilities.Drill;
             level.layoutPrefab = layout;
@@ -295,8 +299,7 @@ namespace OpenEye.EditorTools
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
             cam.orthographicSize = ArtSetup.CameraOrthoSize;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Background;
+            UIBuilder.AddStarfield(cam);
             camGo.AddComponent<AudioListener>();
             var framing = camGo.AddComponent<CameraFraming>();
             SetRef(framing, "target", robot.transform);
@@ -309,163 +312,17 @@ namespace OpenEye.EditorTools
             gmGo.AddComponent<GameManager>();
             var spawner = gmGo.AddComponent<LevelSpawner>();
             var sso = new SerializedObject(spawner);
-            sso.FindProperty("level").objectReferenceValue = a.level;
+            // Load it again: NewScene unloads assets nothing references, so a.level may be gone by now.
+            sso.FindProperty("level").objectReferenceValue = AssetDatabase.LoadAssetAtPath<LevelData>(LevelPath);
             sso.FindProperty("planet").objectReferenceValue = planet.GetComponent<Planet>();
             sso.ApplyModifiedPropertiesWithoutUndo();
             gmGo.AddComponent<ProgressionTracker>();
+            GameplayPass.EnsureMeteorSpawner(gmGo);
 
-            EnsureUI(CreateCanvas());
+            UIBuilder.AddUIToScene();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            AddSceneToBuildSettingsFirst(ScenePath);
-        }
-
-        // ================= UI (adds only what's missing) =================
-
-        static GameUI CreateCanvas()
-        {
-            if (Object.FindAnyObjectByType<EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem");
-                es.AddComponent<EventSystem>();
-                es.AddComponent<InputSystemUIInputModule>();
-            }
-
-            var canvasGo = new GameObject("Canvas");
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            canvasGo.AddComponent<GraphicRaycaster>();
-            return canvasGo.AddComponent<GameUI>();
-        }
-
-        static void EnsureUI(GameUI ui)
-        {
-            Transform canvas = ui.transform;
-
-            var lives = FindOrCreate(canvas, "LivesText", () => CornerText(canvas, "LivesText", "Lives: 3", -30f));
-            var parts = FindOrCreate(canvas, "PartsText", () => CornerText(canvas, "PartsText", "Parts: 0/10", -110f));
-
-            var start = FindOrCreate(canvas, "StartPanel", () =>
-            {
-                var p = NewPanel(canvas, "StartPanel");
-                Place(NewText(p.transform, "Title", "OPEN EYE", 140, TextAnchor.MiddleCenter).rectTransform, 220f, 200f);
-                Place(NewText(p.transform, "Hint", "W / Tap to jump  ·  S to slam  ·  Space to drill", 44, TextAnchor.MiddleCenter).rectTransform, 40f, 80f);
-                Place((RectTransform)NewButton(p.transform, "StartButton", "START").transform, -140f, 110f, 380f);
-                return p.transform;
-            });
-
-            var over = FindOrCreate(canvas, "GameOverPanel", () =>
-            {
-                var p = NewPanel(canvas, "GameOverPanel");
-                Place(NewText(p.transform, "Title", "GAME OVER", 120, TextAnchor.MiddleCenter).rectTransform, 160f, 180f);
-                Place((RectTransform)NewButton(p.transform, "RestartButton", "RESTART").transform, -80f, 110f, 380f);
-                p.SetActive(false);
-                return p.transform;
-            });
-
-            var complete = FindOrCreate(canvas, "LayerCompletePanel", () =>
-            {
-                var p = NewPanel(canvas, "LayerCompletePanel");
-                Place(NewText(p.transform, "Title", "LAYER COMPLETE", 120, TextAnchor.MiddleCenter).rectTransform, 160f, 180f);
-                Place((RectTransform)NewButton(p.transform, "RestartButton", "RESTART").transform, -80f, 110f, 380f);
-                p.SetActive(false);
-                return p.transform;
-            });
-
-            // Wire only empty fields, so anything you've re-assigned by hand is kept.
-            var so = new SerializedObject(ui);
-            SetIfEmpty(so, "startPanel", start.gameObject);
-            SetIfEmpty(so, "gameOverPanel", over.gameObject);
-            SetIfEmpty(so, "layerCompletePanel", complete.gameObject);
-            SetIfEmpty(so, "livesText", lives.GetComponent<Text>());
-            SetIfEmpty(so, "partsText", parts.GetComponent<Text>());
-            SetIfEmpty(so, "startButton", FindButton(start, "StartButton"));
-            SetIfEmpty(so, "restartButton", FindButton(over, "RestartButton"));
-            SetIfEmpty(so, "layerRestartButton", FindButton(complete, "RestartButton"));
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        static Transform FindOrCreate(Transform parent, string name, System.Func<Transform> create)
-        {
-            var t = parent.Find(name);
-            if (t != null) return t;
-            Debug.Log($"[Open Eye] Added UI: {name}");
-            return create();
-        }
-
-        static Transform CornerText(Transform canvas, string name, string content, float y)
-        {
-            var t = NewText(canvas, name, content, 56, TextAnchor.UpperLeft);
-            var rt = t.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(40f, y);
-            rt.sizeDelta = new Vector2(500f, 80f);
-            return t.transform;
-        }
-
-        static Button FindButton(Transform panel, string name)
-        {
-            var t = panel.Find(name);
-            return t != null ? t.GetComponent<Button>() : null;
-        }
-
-        static void SetIfEmpty(SerializedObject so, string field, Object value)
-        {
-            var p = so.FindProperty(field);
-            if (p != null && p.objectReferenceValue == null && value != null) p.objectReferenceValue = value;
-        }
-
-        static GameObject NewPanel(Transform parent, string name)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.55f);
-            return go;
-        }
-
-        static Text NewText(Transform parent, string name, string content, int size, TextAnchor anchor)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(parent, false);
-            var t = go.GetComponent<Text>();
-            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            t.text = content;
-            t.fontSize = size;
-            t.alignment = anchor;
-            t.color = Color.white;
-            t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            return t;
-        }
-
-        static Button NewButton(Transform parent, string name, string label)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            img.type = Image.Type.Sliced;
-            img.color = new Color(0.98f, 0.62f, 0.21f);
-            var text = NewText(go.transform, "Label", label, 56, TextAnchor.MiddleCenter);
-            text.color = new Color(0.1f, 0.1f, 0.15f);
-            var trt = text.rectTransform;
-            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
-            trt.offsetMin = trt.offsetMax = Vector2.zero;
-            return go.GetComponent<Button>();
-        }
-
-        static void Place(RectTransform rt, float y, float height, float width = 1600f)
-        {
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(width, height);
+            SetBuildScenes(ScenePath);
         }
 
         // ================= Helpers =================
@@ -541,12 +398,10 @@ namespace OpenEye.EditorTools
             AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
 
-        static void AddSceneToBuildSettingsFirst(string path)
+        /// <summary>The build contains only the Game scene (research/sample scenes stay out of the web build).</summary>
+        static void SetBuildScenes(string path)
         {
-            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            scenes.RemoveAll(s => s.path == path);
-            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
         }
     }
 }

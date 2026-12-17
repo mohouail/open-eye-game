@@ -220,7 +220,6 @@ MonoBehaviour:
   lowJumpMultiplier: 3
   slamSpeed: 25
   jumpBufferTime: 0.1
-  maxDrillTime: 0.4
   trenchDepthMultiplier: 2
   descendSpeed: 20
   ascendSpeed: 25

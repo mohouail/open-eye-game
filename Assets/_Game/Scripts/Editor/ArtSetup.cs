@@ -20,12 +20,15 @@ namespace OpenEye.EditorTools
         public const string FanPath = ArtDir + "/Collectibles/fan@2x.png";
         public const string MeteorPath = ArtDir + "/Projectiles/meteor@2x.png";
         public const string BarrelPath = ArtDir + "/Obstacles/barrel.png";   // 1x export; barrel@2x.png replaces it later
+        public const string PlanetPath = ArtDir + "/World/planet.png";
         public const string PresetPath = ArtDir + "/Sprite_2x.preset";
         const string PresetFilter = "glob:\"" + ArtDir + "/**/*.png\"";
 
         // ---- World layout (1920x1080 artboard: 1 unit = 100 px at 1080p) ----
         /// <summary>Planet radius: 1896 px in the design doc. The storyboard arc fits this radius.</summary>
         public const float PlanetRadius = 18.96f;
+        /// <summary>planet.png is 3959 px across with no margin, so this puts its outer edge exactly on the collider.</summary>
+        public const float PlanetPixelsPerUnit = 3959f / (PlanetRadius * 2f);   // 104.4
         public static readonly Vector3 PlanetPos = new Vector3(0f, -PlanetRadius, 0f);   // surface top at y = 0
         public const float CameraOrthoSize = 5.4f;
         /// <summary>Storyboards: the planet's top is 117 px below the screen centre.</summary>
@@ -186,14 +189,14 @@ namespace OpenEye.EditorTools
             var col = root.GetComponent<CircleCollider2D>();
             if (col != null) col.radius = PlanetRadius;
 
-            // Placeholder circle: the only art scaled to size, until the planet art arrives.
+            // The art's PPU sets its size (PlanetPixelsPerUnit), so the Body stays at scale 1, untinted.
             var body = root.transform.Find("Body");
-            var sr = body != null ? body.GetComponent<SpriteRenderer>() : null;
-            if (sr != null && sr.sprite != null)
-            {
-                Vector2 s = sr.sprite.bounds.size;
-                body.localScale = new Vector3(PlanetRadius * 2f / s.x, PlanetRadius * 2f / s.y, 1f);
-            }
+            if (body == null) return;
+            body.localPosition = Vector3.zero;
+            body.localScale = Vector3.one;
+            var sr = body.GetComponent<SpriteRenderer>();
+            sr.sprite = LoadSprite(PlanetPath);
+            sr.color = Color.white;
         }
 
         static SpriteRenderer GetOrCreateVisual(GameObject root, Vector3 localPos)

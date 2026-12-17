@@ -29,6 +29,7 @@ namespace OpenEye
         Mesh mesh;
         EdgeCollider2D edge;
         Hazard hazard;
+        int stepsSinceDug;
         Color color;
 
         public static Trench Create(Transform planet, float surfaceRadius, float robotWidth, Collider2D robotCollider,
@@ -86,6 +87,9 @@ namespace OpenEye
         void FixedUpdate()
         {
             if (IsDigging || hazard.Armed) return;
+            // The last sample rebuilt the edge, which drops its contacts until the next physics step: IsTouching
+            // would wrongly say "left" with the robot still on it. Give physics a step before trusting it.
+            if (++stepsSinceDug <= 2) return;
             // Arm only once the robot has fully left the trigger, so surfacing in your own trench is safe.
             if (robotCollider == null || !edge.IsTouching(robotCollider))
             {

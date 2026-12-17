@@ -14,18 +14,39 @@ namespace OpenEye
         [Tooltip("The planet's visual. Empty = the child named 'Body'.")]
         [SerializeField] SpriteRenderer body;
 
-        public float DegreesPerSecond { get => degreesPerSecond; set => degreesPerSecond = value; }
+        [Tooltip("Seconds a speed change takes, so the planet never jolts.")]
+        [Min(0f)]
+        [SerializeField] float speedEaseTime = 0.5f;
+
+        /// <summary>Current speed. Setting it changes the speed instantly; use EaseToSpeed during play.</summary>
+        public float DegreesPerSecond
+        {
+            get => degreesPerSecond;
+            set { degreesPerSecond = value; easeTo = value; }
+        }
+
         // Lazy so other scripts can use it in their Awake, before ours has run.
         public CircleCollider2D Collider => col != null ? col : (col = GetComponent<CircleCollider2D>());
         public float Radius => Collider.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.y);
 
         Rigidbody2D rb;
         CircleCollider2D col;
+        float easeFrom, easeTimer;
+        float? easeTo;   // null = no speed was set from code, keep the Inspector value
 
         void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
             rb.bodyType = RigidbodyType2D.Kinematic;
+        }
+
+        /// <summary>Smoothly changes the speed over speedEaseTime.</summary>
+        public void EaseToSpeed(float target)
+        {
+            if (easeTo == target) return;
+            easeFrom = degreesPerSecond;
+            easeTo = target;
+            easeTimer = 0f;
         }
 
         public void SetColor(Color color)
@@ -42,6 +63,13 @@ namespace OpenEye
         {
             var gm = GameManager.Instance;
             if (gm != null && !gm.IsPlaying) return;
+            if (easeTo.HasValue && degreesPerSecond != easeTo.Value)
+            {
+                easeTimer += Time.fixedDeltaTime;
+                degreesPerSecond = easeTimer >= speedEaseTime
+                    ? easeTo.Value
+                    : Mathf.SmoothStep(easeFrom, easeTo.Value, easeTimer / speedEaseTime);
+            }
             rb.MoveRotation(rb.rotation + degreesPerSecond * Time.fixedDeltaTime);
         }
     }

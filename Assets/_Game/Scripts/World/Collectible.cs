@@ -6,7 +6,8 @@ namespace OpenEye
     /// <summary>
     /// A robot part to collect. Needs a trigger collider. Hidden items (not yet revealed, or collected)
     /// have their renderers and colliders turned off but stay active, so the tracker can still check
-    /// whether they're on screen. Surface items can't be reached while drilling (intended).
+    /// whether they're on screen. Surface items can't be reached while drilling (intended);
+    /// buried items (negative PlanetSnap height) can only be reached while drilling.
     /// </summary>
     public class Collectible : MonoBehaviour
     {
@@ -40,7 +41,14 @@ namespace OpenEye
             if (other.GetComponentInParent<RobotController>() == null) return;
 
             IsCollected = true;
-            SetShown(false);
+            if (TryGetComponent(out CollectibleVisual visual))
+            {
+                // Can't be touched any more, but stays visible for the short pickup animation.
+                IsShown = false;
+                foreach (var c in colliders) if (c) c.enabled = false;
+                visual.PlayPickup(() => SetShown(false));
+            }
+            else SetShown(false);
             OnCollected?.Invoke(this);
         }
     }

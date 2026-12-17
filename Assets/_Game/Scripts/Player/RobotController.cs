@@ -29,8 +29,6 @@ namespace OpenEye
         [SerializeField] float jumpBufferTime = 0.1f;
 
         [Header("Drilling")]
-        [Tooltip("Longest a single drill can last before the robot surfaces on its own.")]
-        [SerializeField] float maxDrillTime = 0.4f;
         [Tooltip("Trench depth = this x the robot's collider height.")]
         [SerializeField] float trenchDepthMultiplier = 2f;
         [SerializeField] float descendSpeed = 20f;
@@ -52,6 +50,8 @@ namespace OpenEye
         public bool IsGrounded => state == JumpState.Grounded;
         public bool IsUnderground => state == JumpState.Drilling || state == JumpState.Surfacing;
         public float TrenchDepth => trenchDepthMultiplier * colliderHeight;
+        /// <summary>Set per level in LevelData. 0.4 is only used in a scene without a LevelSpawner.</summary>
+        float MaxDrillTime => LevelSpawner.ActiveLevel != null ? LevelSpawner.ActiveLevel.maxDrillTime : 0.4f;
         public event Action<JumpState, JumpState> OnStateChanged;   // (from, to)
 
         Rigidbody2D rb;
@@ -248,7 +248,7 @@ namespace OpenEye
             if (state == JumpState.Drilling)
             {
                 drillTimer += dt;
-                if (!drillHeld || drillTimer >= maxDrillTime) SetState(JumpState.Surfacing);
+                if (!drillHeld || drillTimer >= MaxDrillTime) SetState(JumpState.Surfacing);
             }
             else if (y >= restY - 0.001f)   // Surfacing and back at the surface
             {
@@ -334,7 +334,10 @@ namespace OpenEye
             float apex = jumpSpeed * jumpSpeed / (2f * baseGravity);
             float airtime = jumpSpeed / baseGravity + Mathf.Sqrt(2f * apex / (baseGravity * fallMultiplier));
 
-            float degPerSec = planet != null ? Mathf.Abs(planet.DegreesPerSecond) : 0f;
+            // Checked at the level's top speed (the planet speeds up as parts are collected).
+            var level = LevelSpawner.ActiveLevel;
+            float degPerSec = level != null ? level.maxSpeed : planet != null ? Mathf.Abs(planet.DegreesPerSecond) : 0f;
+            float maxDrillTime = MaxDrillTime;
             if (degPerSec <= 0f) return;
             float surfaceSpeed = degPerSec * Mathf.Deg2Rad * SurfaceRadius;   // units per second under the robot
             float crossTime = colliderWidth / surfaceSpeed;

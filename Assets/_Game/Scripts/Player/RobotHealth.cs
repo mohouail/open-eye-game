@@ -57,6 +57,7 @@ namespace OpenEye
             if (!hazard.Hits(controller)) return;
 
             spentHazards.Add(hazard);
+            hazard.NotifyHit();
             invincibleTimer = invincibilityTime;
             StopAllCoroutines();
             StartCoroutine(Flash());

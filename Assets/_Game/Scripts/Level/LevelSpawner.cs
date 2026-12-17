@@ -3,7 +3,7 @@ using UnityEngine;
 namespace OpenEye
 {
     /// <summary>
-    /// Applies a LevelData (speed, colour) and spawns its layout prefab as a child of the planet,
+    /// Applies a LevelData (speed) and spawns its layout prefab as a child of the planet,
     /// so everything in the layout spins with it. Runs in Awake so other scripts can use the layout in Start.
     /// </summary>
     public class LevelSpawner : MonoBehaviour
@@ -18,6 +18,8 @@ namespace OpenEye
         public LevelData Level => level;
         public LevelLayout Layout { get; private set; }
 
+        ProgressionTracker tracker;
+
         void Awake()
         {
             ActiveLevel = level;
@@ -29,8 +31,7 @@ namespace OpenEye
                 return;
             }
 
-            planet.DegreesPerSecond = level.rotationSpeed;
-            planet.SetColor(level.planetColor);
+            planet.DegreesPerSecond = level.SpeedFor(0);
 
             if (level.layoutPrefab == null)
             {
@@ -55,8 +56,21 @@ namespace OpenEye
             ActiveLayout = Layout;
         }
 
+        void Start()
+        {
+            tracker = FindAnyObjectByType<ProgressionTracker>();
+            if (tracker != null) tracker.OnPartsChanged += HandleParts;
+        }
+
+        /// <summary>The planet speeds up with every part collected.</summary>
+        void HandleParts(int collected, int required)
+        {
+            if (level != null && planet != null) planet.EaseToSpeed(level.SpeedFor(collected));
+        }
+
         void OnDestroy()
         {
+            if (tracker != null) tracker.OnPartsChanged -= HandleParts;
             if (ActiveLevel == level) ActiveLevel = null;
             if (ActiveLayout == Layout) ActiveLayout = null;
         }

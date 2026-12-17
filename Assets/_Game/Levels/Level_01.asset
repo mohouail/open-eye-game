@@ -13,8 +13,18 @@ MonoBehaviour:
   m_Name: Level_01
   m_EditorClassIdentifier: Assembly-CSharp::OpenEye.LevelData
   levelName: Level 1
-  rotationSpeed: 50
+  startSpeed: 20
+  speedPerPart: 2
+  maxSpeed: 40
+  maxDrillTime: 0.4
   requiredParts: 10
+  timeLimit: 480
   planetColor: {r: 0.35, g: 0.75, b: 0.55, a: 1}
   abilities: 3
   layoutPrefab: {fileID: 7300212264094723259, guid: 82bb357eeeb2dc148bb9e516ca0a1e9a, type: 3}
+  meteorsEnabled: 0
+  meteorInterval: {x: 2, y: 3}
+  meteorSpeed: 4.5
+  meteorAngle: 14.5
+  firstMeteorDelay: 8
+  meteorWarningTime: 0.8

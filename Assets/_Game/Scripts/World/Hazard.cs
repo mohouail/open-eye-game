@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace OpenEye
@@ -8,6 +9,7 @@ namespace OpenEye
         Spike,  // hits on any contact (jump over it)
         Hole,   // hits only while the robot is standing on it (jump over it, or don't land in it)
         Trench, // dug by the robot's drill; same rule as Hole, but only once armed
+        Meteor, // falls from the sky; hits on any contact unless the robot is underground
     }
 
     /// <summary>
@@ -25,6 +27,10 @@ namespace OpenEye
         /// <summary>Unarmed hazards never hit. Used by trenches while they are being dug.</summary>
         public bool Armed { get; set; } = true;
 
+        /// <summary>Raised when this hazard has just cost the robot a life.</summary>
+        public event Action OnHitRobot;
+        public void NotifyHit() => OnHitRobot?.Invoke();
+
         /// <summary>For hazards built from code (e.g. Trench).</summary>
         public void Init(HazardType hazardType, bool armed)
         {
@@ -40,6 +46,8 @@ namespace OpenEye
                 case HazardType.Hole:
                 case HazardType.Trench:
                     return robot.IsGrounded;
+                case HazardType.Meteor:
+                    return !robot.IsUnderground;
                 default:
                     return true;
             }
