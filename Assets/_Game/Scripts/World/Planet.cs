@@ -26,10 +26,17 @@ namespace OpenEye
         public CircleCollider2D Collider => col != null ? col : (col = GetComponent<CircleCollider2D>());
         public float Radius => Collider.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.y);
 
+        /// <summary>Degrees turned since the level started (360 = one lap).</summary>
+        public float TotalRotation { get; private set; }
+        /// <summary>The speed right now: DegreesPerSecond, or less during and just after a Stop.</summary>
+        public float CurrentSpeed => degreesPerSecond * stopFactor;
+
         Rigidbody2D rb;
         CircleCollider2D col;
         float easeFrom, easeTimer;
         float? easeTo;   // null = no speed was set from code, keep the Inspector value
+        float stopTimer, restartTimer;
+        float stopFactor = 1f;   // 0 = held still by Stop, 1 = full speed
 
         void Awake()
         {
@@ -46,6 +53,14 @@ namespace OpenEye
             easeTimer = 0f;
         }
 
+        /// <summary>Holds the planet still for this long, then eases it back to speed over speedEaseTime.</summary>
+        public void Stop(float seconds)
+        {
+            stopTimer = seconds;
+            restartTimer = 0f;
+            stopFactor = 0f;
+        }
+
         void FixedUpdate()
         {
             var gm = GameManager.Instance;
@@ -57,7 +72,16 @@ namespace OpenEye
                     ? easeTo.Value
                     : Mathf.SmoothStep(easeFrom, easeTo.Value, easeTimer / speedEaseTime);
             }
-            rb.MoveRotation(rb.rotation + degreesPerSecond * Time.fixedDeltaTime);
+            if (stopTimer > 0f) stopTimer -= Time.fixedDeltaTime;
+            else if (stopFactor < 1f)
+            {
+                restartTimer += Time.fixedDeltaTime;
+                stopFactor = restartTimer >= speedEaseTime ? 1f : Mathf.SmoothStep(0f, 1f, restartTimer / speedEaseTime);
+            }
+
+            float step = CurrentSpeed * Time.fixedDeltaTime;
+            TotalRotation += step;
+            rb.MoveRotation(rb.rotation + step);
         }
     }
 }

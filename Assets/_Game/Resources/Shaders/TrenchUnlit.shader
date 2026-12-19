@@ -1,4 +1,4 @@
-// Unlit vertex-colour shader for generated meshes (the Trench).
+// Unlit vertex-colour shader for generated meshes (Tunnel, Bedrock).
 // Sprite shaders can't be used on a MeshRenderer: they read per-sprite values (unity_SpriteColor,
 // unity_SpriteProps) that only SpriteRenderers set, so a mesh gets stale values and flickers.
 // Lives in Resources/ so it's included in builds and can be loaded from code.

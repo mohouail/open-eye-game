@@ -30,9 +30,21 @@ namespace OpenEye
         [Tooltip("The planet never spins faster than this.")]
         [Min(0f)] public float maxSpeed = 40f;
 
-        [Header("Drilling")]
-        [Tooltip("Longest a single drill can last (seconds) before the robot surfaces on its own.")]
-        [Min(0f)] public float maxDrillTime = 0.4f;
+        [Header("Drill energy (1 energy = 1 second underground)")]
+        [Tooltip("Energy when full, so also the longest single dig.")]
+        [Min(0f)] public float drillEnergyMax = 2f;
+        [Tooltip("Energy gained per second while not underground.")]
+        [Min(0f)] public float drillEnergyRegen = 0.2f;
+        [Tooltip("Energy gained for every part collected.")]
+        [Min(0f)] public float drillEnergyPerPart = 0.5f;
+        [Tooltip("Drilling can't start with less energy than this.")]
+        [Min(0f)] public float drillEnergyMinToStart = 0.25f;
+
+        [Header("Tunnel openings")]
+        [Tooltip("An opening fills back in after this many full turns of the planet.")]
+        [Min(1)] public int holeFillLaps = 2;
+        [Tooltip("Seconds the planet stands still when the robot stumbles into an opening. The timer keeps running.")]
+        [Min(0.1f)] public float stumbleTime = 0.6f;
 
         [Header("Goal")]
         [Tooltip("Parts to collect to complete the layer.")]

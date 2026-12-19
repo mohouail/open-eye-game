@@ -15,6 +15,18 @@ namespace OpenEye
         public static LevelData ActiveLevel { get; private set; }
         public static LevelLayout ActiveLayout { get; private set; }
 
+        /// <summary>The active level's settings, or the LevelData defaults in a scene without a LevelSpawner.</summary>
+        public static LevelData Settings
+        {
+            get
+            {
+                if (ActiveLevel != null) return ActiveLevel;
+                if (defaults == null) defaults = ScriptableObject.CreateInstance<LevelData>();
+                return defaults;
+            }
+        }
+        static LevelData defaults;
+
         public LevelData Level => level;
         public LevelLayout Layout { get; private set; }
 

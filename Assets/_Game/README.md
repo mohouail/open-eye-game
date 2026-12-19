@@ -16,21 +16,24 @@
 _Game/
   Scripts/
     Core/    GameManager (lives, timer, pause, game state, events), ProgressionTracker (parts, waves), CameraFraming
-    Player/  RobotController (jump/drill state machine), RobotHealth (hits, invincibility), RobotVisual (run/drill sprite)
-    World/   Planet (spin), Hazard (Obstacle = Barrel / Hole / Trench / Meteor), Trench (dug gap), Collectible,
-             CollectibleVisual (bob, glow, pickup), CollectibleWave, Meteor, MeteorSpawner,
+    Player/  RobotController (jump/drill/stumble state machine), DrillEnergy, RobotHealth (hits, invincibility),
+             RobotVisual (run/drill sprite, blocked shake)
+    World/   Planet (spin, stop, total rotation), Hazard (Obstacle = Barrel / Hole / Opening / Meteor),
+             Tunnel (dug band and shafts), TunnelOpening (entry/exit hazard), Bedrock (undrillable rock),
+             PlanetMesh (helpers for the generated meshes), Collectible, CollectibleVisual (bob, glow, pickup),
+             CollectibleWave, Pickup (energy cell, repair kit), Meteor, MeteorSpawner,
              CameraBackground (starfield, sized to cover the view)
     Level/   LevelData (settings), LevelLayout (layout prefab root), PlanetSnap, LevelSpawner
-    UI/      GameUI (HUD, pickup popup, panels)
+    UI/      GameUI (HUD, pickup popup, panels), EnergyBarUI (drill energy bar)
     Editor/  LevelPreview (shows the level in the Game scene while not playing),
              WebBuild (Tools > Open Eye > Build Web / Build and Run Web)
-  Art/       Characters/ (robot_run, robot_drill), Collectibles/ (fan), Obstacles/ (barrel),
+  Art/       Characters/ (robot_run, robot_drill), Collectibles/ (fan, pickup icons), Obstacles/ (barrel),
              Projectiles/ (meteor), FX/ (glow, meteor warning), UI/ (panel box, HUD/), World/ (planet, stars),
              Sprite_2x.preset
   Fonts/     Firjar (.ttf) + Firjar SDF (static TextMeshPro font asset)
-  Resources/Shaders/  TrenchUnlit (mesh shader for trenches)
+  Resources/Shaders/  TrenchUnlit (mesh shader for tunnels and bedrock)
   Materials/ NoFriction (the robot's physics material)
-  Prefabs/   Planet, Robot, Barrel, Collectible, Projectiles/Meteor, UI/GameUI
+  Prefabs/   Planet, Robot, Barrel, Collectible, World/Bedrock, Collectibles/Pickup, Projectiles/Meteor, UI/GameUI
   Levels/    Level_01.asset + Layout_01.prefab, ...
   Scenes/    Game.unity
 ```
@@ -62,6 +65,8 @@ _Game/
 - `planet.png` isn't @2x (a 2x export would be above 4096). Keep it at 1x, with its size set by PPU (104.404).
 - `timer_box_blank.png` and `parts_counter_box_blank.png` are copies of the exported boxes with the sample text
   ("08:00", "1/10") painted out. Replace them with exports that have no text.
+- `pickup_energy@2x.png`, `pickup_repair@2x.png` and `energy_bar.png` are placeholders, and so is the look of `Bedrock`
+  (a generated mesh).
 - The onboarding screens were exported at ~4x. Re-export them at @2x before the menus are built.
 
 ## Controls (Input Actions, project-wide `InputSystem_Actions`)
@@ -75,15 +80,17 @@ _Game/
 
 ## Hazards
 
-Everything that can cost a life has a `Hazard` with a type. The planet stays one `CircleCollider2D`: every hazard is a
-trigger, so the robot never falls in or gets pushed off the top.
+Everything that can hurt or trip the robot has a `Hazard` with a **type** (when it hits) and an **effect** (what a hit
+does). The planet stays one `CircleCollider2D`: every hazard is a trigger, so the robot never gets pushed off the top.
 
-| `HazardType` | What | Hits |
-|---|---|---|
-| `Obstacle` | `Barrel` prefab | on any contact: jump over it or drill under it |
-| `Trench` | the gap left by the robot's own drill | only a grounded robot, once armed (see below) |
-| `Meteor` | `Projectiles/Meteor` prefab | on any contact, unless the robot is underground |
-| `Hole` | not used in any level right now | only a grounded robot |
+| `HazardType` | What | Hits | Effect |
+|---|---|---|---|
+| `Obstacle` | `Barrel` prefab | on any contact: jump over it or drill under it | `LoseLife` |
+| `Opening` | the entry and exit of the robot's own tunnels | only a grounded robot, once armed (see below) | `Stumble` |
+| `Meteor` | `Projectiles/Meteor` prefab | on any contact, unless the robot is underground | `LoseLife` |
+| `Hole` | not used in any level right now | only a grounded robot | `LoseLife` |
+
+`LoseLife` is handled by `RobotHealth`, `Stumble` by `RobotController`.
 
 ## Robot states
 
@@ -99,9 +106,11 @@ stateDiagram-v2
     Falling --> Slamming: Slam pressed
     Falling --> Grounded: touches planet
     Slamming --> Grounded: touches planet
-    Grounded --> Drilling: Drill pressed
-    Drilling --> Surfacing: Drill released OR maxDrillTime reached
+    Grounded --> Drilling: Drill pressed, enough energy, not on bedrock
+    Drilling --> Surfacing: Drill released OR energy at 0 OR bedrock ahead
     Surfacing --> Grounded: back at the surface
+    Grounded --> Stumbling: over an armed opening
+    Stumbling --> Grounded: after stumbleTime
 ```
 
 | State | Vertical motion | Planet collision | `IsGrounded` |
@@ -111,21 +120,67 @@ stateDiagram-v2
 | RisingReleased | gravity × `lowJumpMultiplier` | on | false |
 | Falling | gravity × `fallMultiplier` | on | false |
 | Slamming | starts at `slamSpeed`, gravity × `fallMultiplier` | on | false |
-| Drilling | down at `descendSpeed` to trench depth, no gravity | **ignored** | false |
+| Drilling | down at `descendSpeed` to tunnel depth, no gravity | **ignored** | false |
 | Surfacing | up at `ascendSpeed` to the surface, no gravity | **ignored** | false |
+| Stumbling | sinks half its height and climbs back within `stumbleTime`, no gravity | **ignored** | false |
 
-## Drilling and trenches
+## Tunnel
 
-- Hold Drill while grounded: the robot sinks to `trenchDepthMultiplier` (default 2) × its collider height,
-  stays down while held (max `maxDrillTime`, set on LevelData, 0.4 s in Level_01), then surfaces.
-- Underground, the robot passes **under everything**. Every obstacle trigger sits fully above the surface
-  line, so nothing overlaps a robot at trench depth.
-- Digging leaves an **open trench** (a child of the planet, so it spins with it). Its trigger runs along the
-  surface arc. It only hits a **grounded** robot (one life).
-- A trench is harmless while it is being dug, and **arms** only once digging has ended and the robot has
-  fully left it, so surfacing never costs a life. Next lap, it is a gap you must jump.
-- Obstacles you drilled under stay where they are.
-- At start the robot checks that a max-length trench is jumpable at the level's `maxSpeed` and logs a warning if it isn't.
+- Hold Drill while grounded: the robot sinks to `tunnelDepthMultiplier` (default 2) × its collider height (3.1 units)
+  and stays down while held. It surfaces when Drill is released, the energy runs out or bedrock is ahead.
+- Underground, the robot passes **under everything**. Every obstacle trigger sits fully above the surface line.
+- It leaves a **tunnel** (a child of the planet, so it spins with it): a band at tunnel depth along the way it
+  travelled, plus a vertical shaft at the entry and at the exit. The surface in between stays intact.
+- The band is as tall as the robot plus `tunnelMargin` (from 1.4 to 3.25 units deep). It stays visible for the whole
+  level; only the shafts close.
+- The look (fill, outline, margin) is on the `Robot` prefab under **Tunnel look**.
+
+## Openings and stumble
+
+- The entry and the exit each leave an opening as wide as the robot (`TunnelOpening`). It only affects a **grounded**
+  robot, and never costs a life. Jump over it.
+- **Stumble:** when an opening is under its middle, the robot sinks about half its height and climbs back out. The
+  planet stands still for `stumbleTime` (LevelData, 0.6 s) and then eases back to speed. The timer keeps running: that is
+  the cost. No jumping or drilling during a stumble. An opening can only trip the robot once per lap.
+- An opening **arms** only once the dig has ended and the robot has fully left it, so surfacing never trips you
+  (also when you come up through an older opening).
+- It **fills in** after `holeFillLaps` (LevelData, 2) full turns of the planet, as soon as the robot isn't touching it. So
+  with 2 you pass it twice, and it closes right after the second time.
+
+## Drill energy
+
+`DrillEnergy` (on the Robot) holds the energy: 1 energy = 1 second underground. Settings are on LevelData:
+
+| Field | Level_01 | |
+|---|---|---|
+| `drillEnergyMax` | 2 | full, and the energy at the start |
+| `drillEnergyRegen` | 0.2 | per second, only while not underground |
+| `drillEnergyPerPart` | 0.5 | for every part collected |
+| `drillEnergyMinToStart` | 0.25 | drilling can't start below this: the energy bar flashes |
+
+Energy drains while Drilling and Surfacing. The HUD listens to `OnEnergyChanged` (`EnergyBarUI`).
+
+## Bedrock
+
+`Prefabs/World/Bedrock` is a stretch of rock (`arcDegrees`, default 20°) that can't be drilled:
+
+- Drilling can't **start** on it: the robot shakes and nothing else happens.
+- Underground, the robot is forced up so that it comes out **just before** the edge.
+- It does nothing to a robot on the surface.
+
+Put it under an obstacle that must be jumped. The robot needs solid ground to start a dig, so leave room before a
+buried item: at 40°/s a full jump covers 27°.
+
+## Pickups
+
+`Prefabs/Collectibles/Pickup` is a bonus item. Set its `type`:
+
+| `PickupType` | Effect |
+|---|---|
+| `EnergyCell` | fills the drill energy |
+| `RepairKit` | +1 life, never above the starting lives (3). Used up even when lives are full |
+
+Pickups don't count toward `requiredParts`, aren't part of the waves, and don't come back once taken.
 
 ## Pacing
 
@@ -148,7 +203,7 @@ with match 0.5. One EventSystem. All text is TextMeshPro with `Fonts/Firjar SDF`
 
 ```
 Canvas (GameUI)
-  HUD      TopLeft (Battery, PartsCounter), TopCenter (Timer), TopRight (PauseButton)
+  HUD      TopLeft (Battery, PartsCounter, EnergyBar), TopCenter (Timer), TopRight (PauseButton)
   Popups   FanCollectedPopup
   Panels   ReadyPanel, PausePanel, GameOverPanel, LayerCompletePanel
 ```
@@ -187,7 +242,7 @@ A level is two assets: a **LevelData** (settings) and a **layout prefab** (where
    - You see the level as in the game: the real planet, and the robot standing at 0°. They are in the child
      `Preview (editor only)`, can't be clicked in the Scene view, and are turned off when the game runs.
    - The gizmos (turn on **Gizmos** in the Scene view) show what the camera sees at the start (yellow frame, 16:9),
-     the robot's collider (cyan), the planet outline (green), the trench depth (orange) and angle ticks every 10°
+     the robot's collider (cyan), the planet outline (green), the tunnel depth (orange) and angle ticks every 10°
      (labels every 30°, clockwise from the top).
    - Add obstacles by dragging `Prefabs/Barrel` into the layout (under `Obstacles`).
    - Add collectibles by dragging `Prefabs/Collectible` into a `Wave N` object. For a new wave, create an
@@ -196,11 +251,14 @@ A level is two assets: a **LevelData** (settings) and a **layout prefab** (where
      nearest angle, facing outward; or type `angle` (90 = right edge) and `heightAboveSurface` in the
      Inspector. Collectibles at height 0.5 are reachable on the ground, 2.5 needs a jump.
    - A negative `heightAboveSurface` buries a collectible: it draws darker and only a drilling robot reaches it.
-     Keep it between about -1.8 and -2.4 (the robot's body at trench depth).
+     Keep it between about -1.8 and -2.8 (inside the tunnel band).
+   - Add bedrock by dragging `Prefabs/World/Bedrock` into the layout (height 0), under an obstacle. The red gizmo shows
+     its arc.
+   - Add pickups by dragging `Prefabs/Collectibles/Pickup` into the layout, outside the waves, and set the `type`.
    - Keep `LevelLayout.planetRadius` equal to the Planet's radius (18.96). The game warns if they differ.
    - Save (Ctrl+S). The Game scene shows the level on the planet without pressing Play: that's a copy for viewing
      only (never saved, not clickable), updated each time you save the layout.
-2. **Settings:** `Assets > Create > Open Eye > Level Data`. Set the pacing and meteor values, `requiredParts`,
+2. **Settings:** `Assets > Create > Open Eye > Level Data`. Set the pacing, drill energy, opening and meteor values, `requiredParts`,
    `timeLimit`, `abilities` (Drill is ignored if it isn't ticked) and drag your layout into `layoutPrefab`.
 3. Drag the LevelData into `LevelSpawner.level` on the GameManager object.
 

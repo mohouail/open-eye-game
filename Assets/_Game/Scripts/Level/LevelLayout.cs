@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace OpenEye
 {
@@ -11,8 +12,9 @@ namespace OpenEye
     {
         [Tooltip("Must match the Planet's radius in the game scene (18.96 = 1896 px in the design doc).")]
         [SerializeField] float planetRadius = 18.96f;
-        [Tooltip("Preview only: how deep the robot's trench goes (2 x robot collider height).")]
-        [SerializeField] float trenchDepthPreview = 3.1f;
+        [Tooltip("Preview only: how deep the robot's tunnel goes (2 x robot collider height).")]
+        [FormerlySerializedAs("trenchDepthPreview")]
+        [SerializeField] float tunnelDepthPreview = 3.1f;
         [Tooltip("Child with the planet and robot art, only for editing. Turned off when the game runs (the scene has the real ones).")]
         [SerializeField] GameObject editorPreview;
 
@@ -36,9 +38,9 @@ namespace OpenEye
             Gizmos.color = new Color(0.4f, 1f, 0.6f, 0.9f);
             DrawCircle(planetRadius);
 
-            // Trench depth: anything fully below this line is never reached by the robot
+            // Tunnel depth: anything fully below this line is never reached by the robot
             Gizmos.color = new Color(0.8f, 0.5f, 0.2f, 0.6f);
-            DrawCircle(planetRadius - trenchDepthPreview);
+            DrawCircle(planetRadius - tunnelDepthPreview);
 
             // Angle ticks, clockwise from the top (same convention as PlanetSnap)
             for (int a = 0; a < 360; a += 10)

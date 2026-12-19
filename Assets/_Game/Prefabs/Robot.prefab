@@ -105,6 +105,7 @@ GameObject:
   - component: {fileID: 4517581340606778652}
   - component: {fileID: 4509202589292260034}
   - component: {fileID: 971698841609661671}
+  - component: {fileID: 2874610395527718346}
   m_Layer: 0
   m_Name: Robot
   m_TagString: Untagged
@@ -220,12 +221,15 @@ MonoBehaviour:
   lowJumpMultiplier: 3
   slamSpeed: 25
   jumpBufferTime: 0.1
-  trenchDepthMultiplier: 2
+  tunnelDepthMultiplier: 2
   descendSpeed: 20
   ascendSpeed: 25
-  trenchColor: {r: 0.22, g: 0.14, b: 0.09, a: 1}
-  trenchSortingOrder: 3
-  trenchMaterial: {fileID: 0}
+  tunnelFillColor: {r: 0.11764706, g: 0.08627451, b: 0.14901961, a: 1}
+  tunnelOutlineColor: {r: 0.7882353, g: 0.63529414, b: 0.2901961, a: 1}
+  tunnelOutlineWidth: 0.05
+  tunnelMargin: 0.15
+  tunnelSortingOrder: 3
+  stumbleSink: 0.5
   logStateChanges: 0
   state: 3
 --- !u!114 &4509202589292260034
@@ -259,3 +263,17 @@ MonoBehaviour:
   visual: {fileID: 7309173172552088912}
   runSprite: {fileID: 21300000, guid: 764e1051fbf7e16489fe99ee3c024840, type: 3}
   drillSprite: {fileID: 21300000, guid: 509eb840ba80cb54991e2df632d37afe, type: 3}
+  shakeTime: 0.25
+  shakeDistance: 0.08
+--- !u!114 &2874610395527718346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8241712830151884745}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf5003db48535ff7c2694164de30c10f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OpenEye.DrillEnergy

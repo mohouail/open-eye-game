@@ -19,6 +19,7 @@ namespace OpenEye
     {
         public static GameManager Instance { get; private set; }
 
+        [Tooltip("Also the maximum.")]
         [SerializeField] int startingLives = 3;
         [Tooltip("Ignore input for this long after the game ends, so a mashed jump doesn't instantly restart.")]
         [SerializeField] float restartInputDelay = 0.6f;
@@ -130,6 +131,16 @@ namespace OpenEye
             OnLivesChanged?.Invoke(Lives);
 
             if (Lives == 0) EndGame(GameOverReason.OutOfLives);
+        }
+
+        /// <summary>Gives lives back (repair kit), up to the number the level starts with.</summary>
+        public void AddLife(int amount)
+        {
+            if (State != GameState.Playing) return;
+            int next = Mathf.Min(Lives + amount, startingLives);
+            if (next == Lives) return;
+            Lives = next;
+            OnLivesChanged?.Invoke(Lives);
         }
 
         void EndGame(GameOverReason reason)

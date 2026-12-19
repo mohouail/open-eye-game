@@ -16,7 +16,12 @@ MonoBehaviour:
   startSpeed: 20
   speedPerPart: 2
   maxSpeed: 40
-  maxDrillTime: 0.4
+  drillEnergyMax: 2
+  drillEnergyRegen: 0.2
+  drillEnergyPerPart: 0.5
+  drillEnergyMinToStart: 0.25
+  holeFillLaps: 2
+  stumbleTime: 0.6
   requiredParts: 10
   timeLimit: 480
   abilities: 3

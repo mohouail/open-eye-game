@@ -52,6 +52,7 @@ namespace OpenEye
         {
             var hazard = other.GetComponentInParent<Hazard>();
             if (hazard == null || spentHazards.Contains(hazard)) return;
+            if (hazard.Effect != HazardEffect.LoseLife) return;   // stumbling is up to RobotController
             if (IsInvincible) return;
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
             if (!hazard.Hits(controller)) return;
