@@ -19,7 +19,6 @@ MonoBehaviour:
   maxDrillTime: 0.4
   requiredParts: 10
   timeLimit: 480
-  planetColor: {r: 0.35, g: 0.75, b: 0.55, a: 1}
   abilities: 3
   layoutPrefab: {fileID: 7300212264094723259, guid: 82bb357eeeb2dc148bb9e516ca0a1e9a, type: 3}
   meteorsEnabled: 0

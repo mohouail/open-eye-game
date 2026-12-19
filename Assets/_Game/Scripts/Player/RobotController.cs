@@ -101,12 +101,6 @@ namespace OpenEye
             ValidateDrillIsJumpable();
         }
 
-        public void SetPlanet(Collider2D planetCol)
-        {
-            planetCollider = planetCol;
-            CachePlanet();
-        }
-
         void CachePlanet()
         {
             if (planetCollider == null) return;

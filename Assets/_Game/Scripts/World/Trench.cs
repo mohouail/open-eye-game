@@ -19,7 +19,6 @@ namespace OpenEye
         const float VisualOverlap = 0.02f;     // mesh pokes slightly above the surface to hide the planet's edge
 
         public bool IsDigging { get; private set; } = true;
-        public bool IsArmed => hazard.Armed;
 
         float surfaceRadius;
         float halfWidthDeg;    // half the robot's width, as an angle at the surface
@@ -144,7 +143,6 @@ namespace OpenEye
             for (int i = 0; i < n - 1; i++)
             {
                 int o = i * 2, t = i * 6;
-                // Both windings would be fine in 2D (sprite shaders don't cull), but keep them consistent.
                 tris[t] = o; tris[t + 1] = o + 2; tris[t + 2] = o + 1;
                 tris[t + 3] = o + 1; tris[t + 4] = o + 2; tris[t + 5] = o + 3;
             }

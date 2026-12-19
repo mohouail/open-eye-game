@@ -111,7 +111,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OpenEye.Planet
   degreesPerSecond: 15
-  body: {fileID: 0}
   speedEaseTime: 0.5
 --- !u!1 &7575853277377819410
 GameObject:

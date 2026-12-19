@@ -11,9 +11,6 @@ namespace OpenEye
     public class Planet : MonoBehaviour
     {
         [SerializeField] float degreesPerSecond = 50f;
-        [Tooltip("The planet's visual. Empty = the child named 'Body'.")]
-        [SerializeField] SpriteRenderer body;
-
         [Tooltip("Seconds a speed change takes, so the planet never jolts.")]
         [Min(0f)]
         [SerializeField] float speedEaseTime = 0.5f;
@@ -47,16 +44,6 @@ namespace OpenEye
             easeFrom = degreesPerSecond;
             easeTo = target;
             easeTimer = 0f;
-        }
-
-        public void SetColor(Color color)
-        {
-            if (body == null)
-            {
-                Transform t = transform.Find("Body");
-                if (t != null) body = t.GetComponent<SpriteRenderer>();
-            }
-            if (body != null) body.color = color;
         }
 
         void FixedUpdate()

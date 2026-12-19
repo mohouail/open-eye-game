@@ -6,7 +6,7 @@ namespace OpenEye
     // New values go at the END: prefabs store the number, not the name.
     public enum HazardType
     {
-        Spike,  // hits on any contact (jump over it)
+        Obstacle, // hits on any contact (jump over it, or drill under it)
         Hole,   // hits only while the robot is standing on it (jump over it, or don't land in it)
         Trench, // dug by the robot's drill; same rule as Hole, but only once armed
         Meteor, // falls from the sky; hits on any contact unless the robot is underground
@@ -20,9 +20,7 @@ namespace OpenEye
     /// </summary>
     public class Hazard : MonoBehaviour
     {
-        [SerializeField] HazardType type = HazardType.Spike;
-
-        public HazardType Type => type;
+        [SerializeField] HazardType type = HazardType.Obstacle;
 
         /// <summary>Unarmed hazards never hit. Used by trenches while they are being dug.</summary>
         public bool Armed { get; set; } = true;

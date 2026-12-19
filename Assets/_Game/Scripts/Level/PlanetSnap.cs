@@ -17,23 +17,7 @@ namespace OpenEye
         [Tooltip("Distance of this object's pivot above the surface. 0 = on the ground, negative = buried (reachable only by drilling).")]
         [SerializeField] float heightAboveSurface;
 
-        public float Angle => angle;
         public float HeightAboveSurface => heightAboveSurface;
-
-        /// <summary>Set both values and move there (for editor tools).</summary>
-        public void Set(float angleDeg, float height)
-        {
-            angle = Mathf.Repeat(angleDeg, 360f);
-            heightAboveSurface = height;
-            Snap();
-        }
-
-        /// <summary>Moves the object to its angle/height. Safe to call from editor tools.</summary>
-        public void Snap()
-        {
-            var layout = GetComponentInParent<LevelLayout>(true);
-            if (layout != null) Place(layout);
-        }
 
 #if UNITY_EDITOR
         bool fieldsEdited;
@@ -83,7 +67,6 @@ namespace OpenEye
             if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(o))
                 UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(o);
         }
-#endif
 
         void Place(LevelLayout layout)
         {
@@ -95,11 +78,10 @@ namespace OpenEye
             if ((transform.position - pos).sqrMagnitude > 1e-8f || Quaternion.Angle(transform.rotation, rot) > 0.001f)
             {
                 transform.SetPositionAndRotation(pos, rot);
-#if UNITY_EDITOR
                 MarkDirty(transform);
-#endif
             }
             transform.hasChanged = false;   // our own move must not be read back as a drag
         }
+#endif
     }
 }

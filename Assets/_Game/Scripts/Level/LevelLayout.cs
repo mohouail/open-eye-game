@@ -4,7 +4,8 @@ namespace OpenEye
 {
     /// <summary>
     /// Root of a level layout prefab. Its origin is the planet's centre. Children (obstacles, collectible
-    /// waves) are placed with PlanetSnap. The gizmos let you edit the layout by eye in prefab mode.
+    /// waves) are placed with PlanetSnap. In prefab mode, the preview child (planet and robot art) and the
+    /// gizmos show the level as the player will see it.
     /// </summary>
     public class LevelLayout : MonoBehaviour
     {
@@ -12,8 +13,20 @@ namespace OpenEye
         [SerializeField] float planetRadius = 18.96f;
         [Tooltip("Preview only: how deep the robot's trench goes (2 x robot collider height).")]
         [SerializeField] float trenchDepthPreview = 3.1f;
+        [Tooltip("Child with the planet and robot art, only for editing. Turned off when the game runs (the scene has the real ones).")]
+        [SerializeField] GameObject editorPreview;
+
+        // Camera framing in the Game scene: 1.17 above the surface, Orthographic Size 5.4, 16:9.
+        const float CameraHeight = 1.17f;
+        static readonly Vector3 CameraView = new Vector3(19.2f, 10.8f, 0f);
 
         public float PlanetRadius => planetRadius;
+        public GameObject EditorPreview => editorPreview;
+
+        void Awake()
+        {
+            if (editorPreview != null) editorPreview.SetActive(false);
+        }
 
         void OnDrawGizmos()
         {
@@ -39,6 +52,13 @@ namespace OpenEye
                 if (a % 30 == 0)
                     UnityEditor.Handles.Label(transform.TransformPoint(dir * (planetRadius + len + 0.4f)), a + "°");
 #endif
+            }
+
+            // What the camera sees when the level starts (while playing, the layout turns and the camera doesn't)
+            if (!Application.isPlaying)
+            {
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawWireCube(new Vector3(0f, planetRadius + CameraHeight, 0f), CameraView);
             }
 
             // Where the robot stands when the level starts (its collider: 0.7 x 1.55, feet on the surface)

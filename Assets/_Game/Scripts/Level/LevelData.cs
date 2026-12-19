@@ -34,16 +34,12 @@ namespace OpenEye
         [Tooltip("Longest a single drill can last (seconds) before the robot surfaces on its own.")]
         [Min(0f)] public float maxDrillTime = 0.4f;
 
-        [Header("Goal and look")]
-
+        [Header("Goal")]
         [Tooltip("Parts to collect to complete the layer.")]
         [Min(0)] public int requiredParts = 10;
 
         [Tooltip("Seconds to finish the level. At 0 the game is over.")]
         [Min(1f)] public float timeLimit = 480f;
-
-        [Tooltip("Not used for now: the planet art has its own colours.")]
-        public Color planetColor = new Color(0.35f, 0.75f, 0.55f);
 
         [Tooltip("What the robot can do in this level.")]
         public Abilities abilities = Abilities.Jump | Abilities.Drill;
