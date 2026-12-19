@@ -18,7 +18,7 @@ _Game/
     Core/    GameManager (lives, timer, pause, game state, events), ProgressionTracker (parts, waves), CameraFraming,
              SceneLoader (scene changes with a fade)
     Player/  RobotController (jump/drill/stumble state machine), DrillEnergy, RobotHealth (hits, invincibility),
-             RobotVisual (run/drill sprite, blocked shake)
+             RobotAnimator + RobotAnimSet (animation), RobotEffects (dirt, dust, sparkles)
     World/   Planet (spin, stop, total rotation), Hazard (Obstacle = Barrel / Hole / Opening / Meteor),
              Tunnel (dug band and shafts), TunnelOpening (entry/exit hazard), Bedrock (undrillable rock),
              PlanetMesh (helpers for the generated meshes), Collectible, CollectibleVisual (bob, glow, pickup),
@@ -30,11 +30,12 @@ _Game/
     Editor/  LevelPreview (shows the level in the Game scene while not playing),
              TitleSceneCreator (Tools > Open Eye > Create Title Scene, works once),
              WebBuild (Tools > Open Eye > Build Web / Build and Run Web)
-  Art/       Characters/ (robot_run, robot_drill), Collectibles/ (fan, pickup icons), Obstacles/ (barrel),
-             Projectiles/ (meteor), FX/ (glow, meteor warning), UI/ (panel box, HUD/, Onboarding/), World/ (planet, stars),
+  Art/       Characters/ (Robot_Animation/, old robot_run and robot_drill), Collectibles/ (fan, pickup icons), Obstacles/ (barrel),
+             Projectiles/ (meteor), FX/ (Dig/, glow, meteor warning), UI/ (panel box, HUD/, Onboarding/), World/ (planet, stars),
              Sprite_2x.preset
+  Data/      RobotAnimSet (robot frames and timings)
   Fonts/     Firjar (.ttf) + Firjar SDF (static TextMeshPro font asset)
-  Resources/Shaders/  TrenchUnlit (mesh shader for tunnels and bedrock)
+  Resources/Shaders/  TrenchUnlit (textured mesh shader for tunnels and bedrock)
   Materials/ NoFriction (the robot's physics material)
   Prefabs/   Planet, Robot, Barrel, Collectible, World/Bedrock, Collectibles/Pickup, Projectiles/Meteor, UI/GameUI
   Levels/    Level_01.asset + Layout_01.prefab, ...
@@ -52,6 +53,8 @@ _Game/
   Exceptions set by hand: `barrel.png` (a 1x export, PPU 100, until `barrel@2x.png` replaces it),
   everything the UI uses in `Art/UI/` (1x, PPU 100, pivot Center; `rounded_box.png` also has a 36 px border),
   and `meteor@2x.png`, `Art/FX/` and `Art/World/` (pivot Center).
+  The robot frames have their pivot on the feet: Custom (0.453, 0.06). `hole_*` in `Art/FX/Dig/` is Bottom Center.
+  The tiles in `Art/FX/Dig/` (`tunnel_tile_*`, `bedrock_tile`) are Texture Type **Default**, Wrap Mode **Repeat**.
 - Prefabs: logic and colliders on the **root**, art on a child named **Visual**. Never scale a prefab
   root, and don't scale Visual children to fix sizes: PPU sets the size.
 - The planet radius is 18.96 (1896 px in the design doc). The surface top is at y = 0, the camera at y = 1.17.
@@ -62,13 +65,10 @@ _Game/
 ### Temporary assets (replace when re-exported)
 
 - `barrel.png` is 1x at PPU 100. Replace it with `barrel@2x.png` at PPU 200.
-- `robot_run@2x.png` has a stray mark under the feet, so `Robot` > `Visual` sits at y = -0.115. When the art is
-  fixed, set **Robot > Visual position y to 0** (and the robot in the layouts' `Preview (editor only)` to y = 18.96).
 - `planet.png` isn't @2x (a 2x export would be above 4096). Keep it at 1x, with its size set by PPU (104.404).
 - `timer_box_blank.png` and `parts_counter_box_blank.png` are copies of the exported boxes with the sample text
   ("08:00", "1/10") painted out. Replace them with exports that have no text.
-- `pickup_energy@2x.png`, `pickup_repair@2x.png` and `energy_bar.png` are placeholders, and so is the look of `Bedrock`
-  (a generated mesh).
+- `pickup_energy@2x.png`, `pickup_repair@2x.png` and `energy_bar.png` are placeholders.
 
 ## Title screen and intro
 
@@ -178,7 +178,50 @@ stateDiagram-v2
   travelled, plus a vertical shaft at the entry and at the exit. The surface in between stays intact.
 - The band is as tall as the robot plus `tunnelMargin` (from 1.4 to 3.25 units deep). It stays visible for the whole
   level; only the shafts close.
-- The look (fill, outline, margin) is on the `Robot` prefab under **Tunnel look**.
+- The look (texture, outline, margin) is on the `Robot` prefab under **Tunnel look**.
+
+## Animation and effects
+
+### Robot animation
+
+`Data/RobotAnimSet` holds all frames and timings. `RobotAnimator` (on the Robot) plays them, following the
+`RobotController` states; there is no Animator Controller. To change a frame or a speed, select the asset and edit it in the
+Inspector. Changes made in play mode are kept.
+
+| State | Frames | Timing |
+|---|---|---|
+| Ready, and after the game ends | `running_02` | slow breathing |
+| Grounded | `running_01..05`, looping | `runFps` (10) x planet speed / `runReferenceSpeed` (20) |
+| Rising | `jumping_01` at takeoff, then `02` | `takeoffTime` |
+| Near the top | `jumping_03` | while the vertical speed is below `topSpeed` |
+| Falling, Slamming | `jumping_04` | |
+| Landing | `jumping_05` + squash | `landTime`, `squashTime` |
+| Drilling: down the shaft | `dig_transition_01, 02, 04, 05` | spread over the way down |
+| Drilling: at the bottom | `dig_transition_06, 07` | `digTurnTime` |
+| Drilling: along the tunnel | `dig_transition_07` + fast shake | while Drill is held |
+| Surfacing | `dig_transition_08..11` | spread over the way up |
+| Stumbling | `jumping_02` / `04`, rocking around the feet | `stumbleFps`, `stumbleRockAngle` |
+
+On top of that: a tilt after a hit (`hitTilt`; the red flash is in `RobotHealth`) and a shake when bedrock blocks drilling.
+
+- **New frames:** put them in `Art/Characters/Robot_Animation/`, on the same 318x378 canvas, with the pivot at
+  (0.453, 0.06), the feet line. The sprite atlas `RobotFrames` takes everything in that folder by itself.
+- All tilt, squash and shake go on the **Visual** child, never on the root. `Visual` stays at position 0.
+
+### Effects
+
+| Effect | When | Where to change it |
+|---|---|---|
+| Dirt | drilling starts, robot surfaces | `Robot` prefab > `RobotEffects` |
+| Dust | landing, stumbling, surfacing | same |
+| Sparkles | a fan or pickup is collected | same |
+| Mounds and patch | beside an opening; the patch stays when it has filled in | `Robot` prefab > `RobotController` > Opening look |
+| Tunnel texture, tint, outline | | `Robot` prefab > `RobotController` > Tunnel look |
+| Bedrock texture, tint, outline | | `Bedrock` prefab > Look |
+
+- Dirt, dust and sparkles share one pool of sprites ("Effects pool" in the Hierarchy while playing).
+- **Switch the tunnel texture:** `Robot` prefab > **Tunnel Texture**: `tunnel_tile_dark` (default) or `tunnel_tile_earth`.
+- The textures repeat every 2.56 units, based on the position on the planet, so they run on through crossing tunnels.
 
 ## Openings and stumble
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace OpenEye
         [SerializeField] SpriteRenderer[] renderers;
 
         public bool IsInvincible => invincibleTimer > 0f;
+        public event Action OnHit;
 
         RobotController controller;
         float invincibleTimer;
@@ -62,6 +64,7 @@ namespace OpenEye
             invincibleTimer = invincibilityTime;
             StopAllCoroutines();
             StartCoroutine(Flash());
+            OnHit?.Invoke();
 
             if (GameManager.Instance != null) GameManager.Instance.LoseLife();
             else Debug.Log($"Hit {hazard.name} (no GameManager in scene)", this);
@@ -73,9 +76,9 @@ namespace OpenEye
             SetTint(hitColor);
             while (IsInvincible)
             {
+                yield return new WaitForSeconds(flashInterval);   // first, so the start of the hit tilt is visible
                 visible = !visible;
                 SetVisible(visible);
-                yield return new WaitForSeconds(flashInterval);
             }
             SetVisible(true);
             SetTint(null);

@@ -23,9 +23,14 @@ namespace OpenEye
             public float robotWidth;
             public float margin;         // space around the robot's collider
             public float outlineWidth;
-            public Color fill;
+            public Texture2D texture;    // of the fill, tiled in planet space
+            public Color fill;           // multiplied with the texture
             public Color outline;
             public int sortingOrder;     // the outline is drawn one below, so crossing tunnels merge
+
+            // Openings:
+            public Sprite moundLeft, moundRight, filledPatch;
+            public Material spriteMaterial;
         }
 
         Settings settings;
@@ -62,26 +67,26 @@ namespace OpenEye
             var outline = new GameObject("Outline", typeof(MeshFilter), typeof(MeshRenderer));
             outline.transform.SetParent(go.transform, false);
             outline.layer = go.layer;
-            t.fillMesh = SetUpMesh(go, settings.sortingOrder);
-            t.outlineMesh = SetUpMesh(outline, settings.sortingOrder - 1);
+            t.fillMesh = SetUpMesh(go, settings.texture, settings.sortingOrder);
+            t.outlineMesh = SetUpMesh(outline, null, settings.sortingOrder - 1);
 
             t.entry = t.CreateOpening("Entry", entryAngle);
             return t;
         }
 
-        static Mesh SetUpMesh(GameObject go, int sortingOrder)
+        static Mesh SetUpMesh(GameObject go, Texture2D texture, int sortingOrder)
         {
             var mesh = new Mesh { name = go.name };
             mesh.MarkDynamic();
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = PlanetMesh.Material;
+            mr.sharedMaterial = PlanetMesh.MaterialFor(texture);
             mr.sortingOrder = sortingOrder;
             return mesh;
         }
 
         TunnelOpening CreateOpening(string openingName, float angle) =>
-            TunnelOpening.Create(openingName, this, planet, angle, settings.robotWidth, robotCollider);
+            TunnelOpening.Create(openingName, this, planet, angle, settings, robotCollider);
 
         /// <summary>The robot moved underground. feetDepth is how far its feet are below the surface.</summary>
         public void Dig(float angle, float feetDepth, bool isSurfacing)
@@ -142,6 +147,7 @@ namespace OpenEye
             mesh.Clear();
             mesh.SetVertices(verts);
             mesh.SetColors(colors);
+            PlanetMesh.SetTileUVs(mesh, verts);
             mesh.SetTriangles(tris, 0);
         }
 

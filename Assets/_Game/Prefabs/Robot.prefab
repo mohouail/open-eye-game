@@ -26,7 +26,7 @@ Transform:
   m_GameObject: {fileID: 1853370768722102905}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.115, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -81,7 +81,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 764e1051fbf7e16489fe99ee3c024840, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 26631f17daee4fd8b19780d8f24db84b, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -106,6 +106,7 @@ GameObject:
   - component: {fileID: 4509202589292260034}
   - component: {fileID: 971698841609661671}
   - component: {fileID: 2874610395527718346}
+  - component: {fileID: 5102938475610293847}
   m_Layer: 0
   m_Name: Robot
   m_TagString: Untagged
@@ -224,11 +225,15 @@ MonoBehaviour:
   tunnelDepthMultiplier: 2
   descendSpeed: 20
   ascendSpeed: 25
-  tunnelFillColor: {r: 0.11764706, g: 0.08627451, b: 0.14901961, a: 1}
+  tunnelTexture: {fileID: 2800000, guid: fa591badff8c4a00b13ed2005594ec50, type: 3}
+  tunnelFillColor: {r: 1, g: 1, b: 1, a: 1}
   tunnelOutlineColor: {r: 0.7882353, g: 0.63529414, b: 0.2901961, a: 1}
   tunnelOutlineWidth: 0.05
   tunnelMargin: 0.15
   tunnelSortingOrder: 3
+  moundLeft: {fileID: 21300000, guid: 042bcbf15495471abc566797baec6c02, type: 3}
+  moundRight: {fileID: 21300000, guid: 93d4af81fb244ddcb01fd94a4c7dc6e1, type: 3}
+  filledPatch: {fileID: 21300000, guid: b78553a84b7d4398adda4ba85638c468, type: 3}
   stumbleSink: 0.5
   logStateChanges: 0
   state: 3
@@ -257,14 +262,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 8241712830151884745}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 40a6bc74770c1644c9c06c602b3ecb75, type: 3}
+  m_Script: {fileID: 11500000, guid: 7d447ec53598497d848df0b9a27e934b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OpenEye.RobotVisual
+  m_EditorClassIdentifier: Assembly-CSharp::OpenEye.RobotAnimator
   visual: {fileID: 7309173172552088912}
-  runSprite: {fileID: 21300000, guid: 764e1051fbf7e16489fe99ee3c024840, type: 3}
-  drillSprite: {fileID: 21300000, guid: 509eb840ba80cb54991e2df632d37afe, type: 3}
-  shakeTime: 0.25
-  shakeDistance: 0.08
+  set: {fileID: 11400000, guid: 2aa79e2aa8d441d0a8e260aea9093ed1, type: 2}
 --- !u!114 &2874610395527718346
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -277,3 +279,39 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cf5003db48535ff7c2694164de30c10f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OpenEye.DrillEnergy
+--- !u!114 &5102938475610293847
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8241712830151884745}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88895f7085a74420a2626ca77d0ecba2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OpenEye.RobotEffects
+  dirtSprites:
+  - {fileID: 21300000, guid: 792a817b85c248ccb4f622a11db70dba, type: 3}
+  - {fileID: 21300000, guid: 6448e02577eb452188dbd905eca49009, type: 3}
+  - {fileID: 21300000, guid: 8a626b5cc7134b488888848889dc0cd6, type: 3}
+  - {fileID: 21300000, guid: 1041a21b4c38431f9f1f0aec20e965c2, type: 3}
+  dirtCount: {x: 8, y: 11}
+  dirtTime: 0.6
+  dirtSpeed: {x: 4, y: 8}
+  dirtSpread: 40
+  dirtGravity: 22
+  dustSprite: {fileID: 21300000, guid: bebe2d3fa3b644a69da5adb52cfd792d, type: 3}
+  dustTime: 0.35
+  dustScale: {x: 0.5, y: 1.3}
+  dustOffset: {x: -0.4, y: 0.15}
+  sparkleSprites:
+  - {fileID: 21300000, guid: a8ebdd6859814e7cbef0cc62718dbaf7, type: 3}
+  - {fileID: 21300000, guid: 66dbbcb445d5473b998d245c22cb1559, type: 3}
+  sparkleCount: {x: 3, y: 5}
+  sparkleTime: 0.4
+  sparkleSpeed: {x: 2, y: 3.5}
+  sparkleSpin: 300
+  groundDrag: 0.5
+  sortingOrder: 6
+  poolSize: 24

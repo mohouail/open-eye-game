@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fa01a867e49470a99a0a994ad009598, type: 3}
+  m_Name: RobotAnimSet
+  m_EditorClassIdentifier: Assembly-CSharp::OpenEye.RobotAnimSet
+  ready: {fileID: 21300000, guid: 26631f17daee4fd8b19780d8f24db84b, type: 3}
+  breathAmount: 0.02
+  breathsPerSecond: 0.4
+  run:
+  - {fileID: 21300000, guid: ca046f4a1dc94ecba213dbbfd32e95f6, type: 3}
+  - {fileID: 21300000, guid: 26631f17daee4fd8b19780d8f24db84b, type: 3}
+  - {fileID: 21300000, guid: 0a7d71c4520d4cd8b5056fec3bef2998, type: 3}
+  - {fileID: 21300000, guid: 561051f2b698465283ec64a0f3d94061, type: 3}
+  - {fileID: 21300000, guid: 4b84cee8bff440d48fb830af10d05e04, type: 3}
+  runFps: 10
+  runReferenceSpeed: 20
+  jumpTakeoff: {fileID: 21300000, guid: a01c08b994444665b7dbb855f6e5fcb4, type: 3}
+  jumpRise: {fileID: 21300000, guid: a2e6218e88554f9ebbe04da511ec87e2, type: 3}
+  jumpTop: {fileID: 21300000, guid: 0be51c2f7f6642e58539ac4f9934f4cd, type: 3}
+  jumpFall: {fileID: 21300000, guid: 2e6e3cb576e84f0fac8aa1478e0014e0, type: 3}
+  jumpLand: {fileID: 21300000, guid: 7e624e135e644aeca4dc94e37cd449de, type: 3}
+  takeoffTime: 0.07
+  topSpeed: 3
+  landTime: 0.1
+  squashScale: {x: 1.1, y: 0.85}
+  squashTime: 0.1
+  digDown:
+  - {fileID: 21300000, guid: 3e794d8aad7f4e75b237501774af1a57, type: 3}
+  - {fileID: 21300000, guid: e54fa6f22024486dacf2baf160c93ca5, type: 3}
+  - {fileID: 21300000, guid: 7d966e56dd6c485cb6bb8ab5592d77a3, type: 3}
+  - {fileID: 21300000, guid: eecb83fab41241bcaa3ea8a679301bed, type: 3}
+  digTurn:
+  - {fileID: 21300000, guid: 0893a3f61ebb454cab20abb4a131298d, type: 3}
+  - {fileID: 21300000, guid: 26fa4ffd17f3492e8764a75b4b051efe, type: 3}
+  digTurnTime: 0.1
+  digTravel: {fileID: 21300000, guid: 26fa4ffd17f3492e8764a75b4b051efe, type: 3}
+  digUp:
+  - {fileID: 21300000, guid: ff62882f055a4fd7bd5c0f29b129653c, type: 3}
+  - {fileID: 21300000, guid: e16f305dab234aeda052209999f63b1a, type: 3}
+  - {fileID: 21300000, guid: 60a5f4f45bc949aea8cb91b0a36fd4f9, type: 3}
+  - {fileID: 21300000, guid: ec6fc03267af4d4dbe7eb117a0a2d71e, type: 3}
+  drillShakeAngle: 1.5
+  drillShakesPerSecond: 20
+  stumble:
+  - {fileID: 21300000, guid: a2e6218e88554f9ebbe04da511ec87e2, type: 3}
+  - {fileID: 21300000, guid: 2e6e3cb576e84f0fac8aa1478e0014e0, type: 3}
+  stumbleFps: 8
+  stumbleRockAngle: 8
+  stumbleRocksPerSecond: 3
+  hitTilt: 15
+  hitTiltTime: 0.3
+  blockedShakeTime: 0.25
+  blockedShakeDistance: 0.08

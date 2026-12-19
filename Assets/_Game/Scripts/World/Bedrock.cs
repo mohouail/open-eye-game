@@ -5,7 +5,7 @@ namespace OpenEye
 {
     /// <summary>
     /// A stretch of rock the robot can't drill through (RobotController checks Covers). Place it with PlanetSnap
-    /// at height 0, as a child of the layout. Draws a placeholder rocky band from the surface to below tunnel depth.
+    /// at height 0, as a child of the layout. Draws a textured band from the surface to below tunnel depth.
     /// The mesh is on a hidden child that is never saved, so the prefab and the layouts only store the settings.
     /// </summary>
     [ExecuteAlways]
@@ -15,20 +15,23 @@ namespace OpenEye
     {
         const string MeshChildName = "Bedrock mesh (generated)";
         const float SurfaceOverlap = 0.02f;
-        const float CellSize = 0.65f;   // about the size of one rock, in units
 
         [Tooltip("Width along the surface, in degrees of the planet (10° = 3.3 units).")]
         [Range(2f, 180f)]
         [SerializeField] float arcDegrees = 20f;
 
-        [Header("Look (placeholder)")]
+        [Header("Look")]
         [Tooltip("How far down the rock is drawn. Keep it below the bottom of a tunnel (3.25). Only visual: no depth gets past it.")]
         [Min(0.5f)]
         [SerializeField] float depth = 4f;
-        [SerializeField] Color color = new Color(0.27f, 0.26f, 0.29f);
-        [Tooltip("How much lighter or darker single rocks are.")]
-        [Range(0f, 0.5f)]
-        [SerializeField] float colorVariation = 0.18f;
+        [Tooltip("Repeats every 2.56 units.")]
+        [SerializeField] Texture2D texture;
+        [Tooltip("Multiplied with the texture. White = the texture as it is.")]
+        [SerializeField] Color color = Color.white;
+        [Tooltip("Also multiplied with the texture.")]
+        [SerializeField] Color outlineColor = new Color(0.2f, 0.2f, 0.2f);
+        [Min(0f)]
+        [SerializeField] float outlineWidth = 0.05f;
         [Tooltip("Above the planet (0), below the barrels (2).")]
         [SerializeField] int sortingOrder = 1;
 
@@ -78,57 +81,38 @@ namespace OpenEye
             if (mesh == null) mesh = new Mesh { name = "Bedrock", hideFlags = HideFlags.HideAndDontSave };
             child.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = child.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = PlanetMesh.Material;
+            mr.sharedMaterial = PlanetMesh.MaterialFor(texture);
             mr.sortingOrder = sortingOrder;
 
             FillMesh();
         }
 
-        /// <summary>A grid of rocks with uneven corners, two shades per rock. The same settings always give the same rock.</summary>
+        /// <summary>The outline first, then the textured rock, a little smaller, on top of it.</summary>
         void FillMesh()
         {
             float radius = Radius;
-            int columns = Mathf.Max(2, Mathf.RoundToInt(arcDegrees * Mathf.Deg2Rad * radius / CellSize));
-            int rows = Mathf.Max(1, Mathf.RoundToInt(depth / CellSize));
-            var random = new System.Random(columns * 31 + rows);
-            float Jitter() => ((float)random.NextDouble() - 0.5f) * 0.6f;   // in cells
-
-            var grid = new Vector3[columns + 1, rows + 1];
-            for (int c = 0; c <= columns; c++)
-                for (int r = 0; r <= rows; r++)
-                {
-                    float x = c, y = r;
-                    if (c > 0 && c < columns) x += Jitter();   // straight sides and top: they are where the rule applies
-                    if (r > 0) y += Jitter();
-                    float angle = 90f + arcDegrees * (x / columns - 0.5f);
-                    float top = r == 0 ? SurfaceOverlap : 0f;
-                    grid[c, r] = PlanetMesh.Polar(angle, radius + top - y * depth / rows) + Vector2.down * radius;
-                }
+            float half = arcDegrees * 0.5f;
+            float outlineDeg = outlineWidth / radius * Mathf.Rad2Deg;
+            float top = radius + SurfaceOverlap, bottom = radius - depth;
 
             var verts = new List<Vector3>();
-            var colors = new List<Color>();
             var tris = new List<int>();
-            void Triangle(Vector3 a, Vector3 b, Vector3 c)
+            PlanetMesh.AddArc(verts, tris, 90f - half, 90f + half, bottom, top);
+            int outlineVerts = verts.Count;
+            PlanetMesh.AddArc(verts, tris, 90f - half + outlineDeg, 90f + half - outlineDeg, bottom + outlineWidth, top - outlineWidth);
+
+            Color outlineTint = PlanetMesh.VertexColor(outlineColor), tint = PlanetMesh.VertexColor(color);
+            var colors = new List<Color>();
+            for (int i = 0; i < verts.Count; i++)
             {
-                float shade = 1f + ((float)random.NextDouble() * 2f - 1f) * colorVariation;
-                var tint = PlanetMesh.VertexColor(new Color(color.r * shade, color.g * shade, color.b * shade, 1f));
-                foreach (var v in new[] { a, b, c })
-                {
-                    tris.Add(verts.Count);
-                    verts.Add(v);
-                    colors.Add(tint);
-                }
+                colors.Add(i < outlineVerts ? outlineTint : tint);
+                verts[i] += Vector3.down * radius;   // this object is on the surface, not at the planet's centre
             }
-            for (int c = 0; c < columns; c++)
-                for (int r = 0; r < rows; r++)
-                {
-                    Triangle(grid[c, r], grid[c + 1, r], grid[c, r + 1]);
-                    Triangle(grid[c + 1, r], grid[c + 1, r + 1], grid[c, r + 1]);
-                }
 
             mesh.Clear();
             mesh.SetVertices(verts);
             mesh.SetColors(colors);
+            PlanetMesh.SetTileUVs(mesh, verts);
             mesh.SetTriangles(tris, 0);
         }
 

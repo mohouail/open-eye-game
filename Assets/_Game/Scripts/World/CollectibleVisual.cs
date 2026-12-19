@@ -6,7 +6,7 @@ namespace OpenEye
 {
     /// <summary>
     /// Makes a collectible read as "grab me": the art bobs, the glow behind it pulses, and a pickup
-    /// scales up and fades out. Only moves the Visual/Glow children, never the root, so the collider stays put.
+    /// scales up and fades out with a few sparkles. Only moves the Visual/Glow children, never the root, so the collider stays put.
     /// Buried items (negative PlanetSnap height) are drawn darker.
     /// </summary>
     public class CollectibleVisual : MonoBehaviour
@@ -58,6 +58,7 @@ namespace OpenEye
         public void PlayPickup(Action onDone)
         {
             pickedUp = true;
+            if (RobotEffects.Instance != null) RobotEffects.Instance.PlaySparkles(visual.bounds.center);
             StartCoroutine(Pickup(onDone));
         }
 

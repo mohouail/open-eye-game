@@ -35,13 +35,22 @@ namespace OpenEye
         [SerializeField] float ascendSpeed = 25f;
 
         [Header("Tunnel look")]
-        [SerializeField] Color tunnelFillColor = new Color32(0x1E, 0x16, 0x26, 0xFF);
+        [Tooltip("Repeats every 2.56 units: tunnel_tile_dark or tunnel_tile_earth. Empty = only the colour below.")]
+        [SerializeField] Texture2D tunnelTexture;
+        [Tooltip("Multiplied with the texture. White = the texture as it is.")]
+        [SerializeField] Color tunnelFillColor = Color.white;
         [SerializeField] Color tunnelOutlineColor = new Color32(0xC9, 0xA2, 0x4A, 0xFF);
         [SerializeField] float tunnelOutlineWidth = 0.05f;
         [Tooltip("Space between the robot's collider and the tunnel walls.")]
         [SerializeField] float tunnelMargin = 0.15f;
         [Tooltip("Between the bedrock (1) and the robot (5). The outline is drawn one below.")]
         [SerializeField] int tunnelSortingOrder = 3;
+
+        [Header("Opening look")]
+        [SerializeField] Sprite moundLeft;
+        [SerializeField] Sprite moundRight;
+        [Tooltip("Stays where an opening has filled in.")]
+        [SerializeField] Sprite filledPatch;
 
         [Header("Stumbling")]
         [Tooltip("How far the robot sinks into an opening = this x its collider height.")]
@@ -56,10 +65,21 @@ namespace OpenEye
         public bool IsGrounded => state == JumpState.Grounded;
         public bool IsUnderground => state == JumpState.Drilling || state == JumpState.Surfacing;
         public float TunnelDepth => tunnelDepthMultiplier * colliderHeight;
+        /// <summary>How far the feet are below the surface right now, as drawn (negative in the air).</summary>
+        public float Depth => SurfacePoint.y - (transform.position.y - bottomOffset);
+        /// <summary>The spot on the surface under the robot, in world space.</summary>
+        public Vector3 SurfacePoint => new Vector3(transform.position.x,
+            planet == null ? transform.position.y - bottomOffset : planet.transform.position.y + planet.Radius);
+        public float VerticalSpeed => rb.linearVelocity.y;
+        public Planet Planet => planet;
         public DrillEnergy Energy { get; private set; }
         /// <summary>The player tried to drill while standing on bedrock.</summary>
         public event Action OnDrillBlocked;
         public event Action<JumpState, JumpState> OnStateChanged;   // (from, to)
+
+        /// <summary>True for a state change that is a touchdown after a jump or slam.</summary>
+        public static bool IsLanding(JumpState from, JumpState to) =>
+            to == JumpState.Grounded && (from == JumpState.Falling || from == JumpState.Slamming);
 
         Rigidbody2D rb;
         Collider2D robotCollider;
@@ -262,9 +282,14 @@ namespace OpenEye
                 robotWidth = colliderWidth,
                 margin = tunnelMargin,
                 outlineWidth = tunnelOutlineWidth,
+                texture = tunnelTexture,
                 fill = tunnelFillColor,
                 outline = tunnelOutlineColor,
                 sortingOrder = tunnelSortingOrder,
+                moundLeft = moundLeft,
+                moundRight = moundRight,
+                filledPatch = filledPatch,
+                spriteMaterial = GetComponentInChildren<SpriteRenderer>().sharedMaterial,
             });
             SetState(JumpState.Drilling);
         }

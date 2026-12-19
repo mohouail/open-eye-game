@@ -61,6 +61,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OpenEye.Bedrock
   arcDegrees: 20
   depth: 4
-  color: {r: 0.27, g: 0.26, b: 0.29, a: 1}
-  colorVariation: 0.18
+  texture: {fileID: 2800000, guid: cf23ecdc1adc48369c7b4e522336cfa6, type: 3}
+  color: {r: 1, g: 1, b: 1, a: 1}
+  outlineColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+  outlineWidth: 0.05
   sortingOrder: 1

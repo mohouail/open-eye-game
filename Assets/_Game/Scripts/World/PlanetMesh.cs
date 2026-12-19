@@ -10,24 +10,43 @@ namespace OpenEye
     public static class PlanetMesh
     {
         const float MaxStepDeg = 1f;
+        /// <summary>Units covered by one repeat of a ground texture (512 px at 200 px per unit).</summary>
+        const float TileSize = 2.56f;
 
-        static Material material;
+        static readonly Dictionary<Texture2D, Material> materials = new Dictionary<Texture2D, Material>();
+        static Material plainMaterial;
 
-        /// <summary>Shared vertex-colour material. Not a sprite material: those flicker on meshes (see TrenchUnlit.shader).</summary>
-        public static Material Material
+        /// <summary>
+        /// Shared material for this texture, or for plain vertex colours if it's null. The texture needs Wrap Mode Repeat.
+        /// Not a sprite material: those flicker on meshes (see TrenchUnlit.shader).
+        /// </summary>
+        public static Material MaterialFor(Texture2D texture)
         {
-            get
+            Material material = plainMaterial;
+            if (texture != null) materials.TryGetValue(texture, out material);
+            if (material != null) return material;
+
+            var shader = Resources.Load<Shader>("Shaders/TrenchUnlit");
+            if (shader == null)
             {
-                if (material != null) return material;
-                var shader = Resources.Load<Shader>("Shaders/TrenchUnlit");
-                if (shader == null)
-                {
-                    Debug.LogError("Missing Resources/Shaders/TrenchUnlit.shader; tunnels and bedrock will be invisible.");
-                    return null;
-                }
-                material = new Material(shader) { name = "Planet mesh (runtime)", hideFlags = HideFlags.HideAndDontSave };
-                return material;
+                Debug.LogError("Missing Resources/Shaders/TrenchUnlit.shader; tunnels and bedrock will be invisible.");
+                return null;
             }
+            material = new Material(shader) { name = "Planet mesh (runtime)", hideFlags = HideFlags.HideAndDontSave };
+            if (texture == null) return plainMaterial = material;
+            material.mainTexture = texture;
+            return materials[texture] = material;
+        }
+
+        /// <summary>
+        /// Texture coordinates taken straight from the position, so the pattern runs on without a seam through everything
+        /// drawn in the same space: every tunnel, and where tunnels cross.
+        /// </summary>
+        public static void SetTileUVs(Mesh mesh, List<Vector3> verts)
+        {
+            var uvs = new List<Vector2>(verts.Count);
+            foreach (var v in verts) uvs.Add(v / TileSize);
+            mesh.SetUVs(0, uvs);
         }
 
         public static Vector2 Polar(float angleDeg, float radius)
