@@ -15,7 +15,8 @@
 ```
 _Game/
   Scripts/
-    Core/    GameManager (lives, timer, pause, game state, events), ProgressionTracker (parts, waves), CameraFraming
+    Core/    GameManager (lives, timer, pause, game state, events), ProgressionTracker (parts, waves), CameraFraming,
+             SceneLoader (scene changes with a fade)
     Player/  RobotController (jump/drill/stumble state machine), DrillEnergy, RobotHealth (hits, invincibility),
              RobotVisual (run/drill sprite, blocked shake)
     World/   Planet (spin, stop, total rotation), Hazard (Obstacle = Barrel / Hole / Opening / Meteor),
@@ -24,18 +25,20 @@ _Game/
              CollectibleWave, Pickup (energy cell, repair kit), Meteor, MeteorSpawner,
              CameraBackground (starfield, sized to cover the view)
     Level/   LevelData (settings), LevelLayout (layout prefab root), PlanetSnap, LevelSpawner
-    UI/      GameUI (HUD, pickup popup, panels), EnergyBarUI (drill energy bar)
+    UI/      GameUI (HUD, pickup popup, panels), EnergyBarUI (drill energy bar), TitleScreen (menu, credits, mission intro),
+             UIButtonFeedback (hover and press scaling)
     Editor/  LevelPreview (shows the level in the Game scene while not playing),
+             TitleSceneCreator (Tools > Open Eye > Create Title Scene, works once),
              WebBuild (Tools > Open Eye > Build Web / Build and Run Web)
   Art/       Characters/ (robot_run, robot_drill), Collectibles/ (fan, pickup icons), Obstacles/ (barrel),
-             Projectiles/ (meteor), FX/ (glow, meteor warning), UI/ (panel box, HUD/), World/ (planet, stars),
+             Projectiles/ (meteor), FX/ (glow, meteor warning), UI/ (panel box, HUD/, Onboarding/), World/ (planet, stars),
              Sprite_2x.preset
   Fonts/     Firjar (.ttf) + Firjar SDF (static TextMeshPro font asset)
   Resources/Shaders/  TrenchUnlit (mesh shader for tunnels and bedrock)
   Materials/ NoFriction (the robot's physics material)
   Prefabs/   Planet, Robot, Barrel, Collectible, World/Bedrock, Collectibles/Pickup, Projectiles/Meteor, UI/GameUI
   Levels/    Level_01.asset + Layout_01.prefab, ...
-  Scenes/    Game.unity
+  Scenes/    Title.unity (first), Game.unity
 ```
 
 ## Art
@@ -53,7 +56,7 @@ _Game/
   root, and don't scale Visual children to fix sizes: PPU sets the size.
 - The planet radius is 18.96 (1896 px in the design doc). The surface top is at y = 0, the camera at y = 1.17.
 - `planet.png` has PPU 104.404 (3959 px / 37.92 units), so its drawn edge is exactly the collider radius.
-- `background_stars.png` is the `Starfield` child of the camera (sorting order -100). `CameraBackground` scales it
+- `background_stars@2x.png` is the `Starfield` child of the camera (sorting order -100). `CameraBackground` scales it
   to cover any aspect ratio. This is the one sprite whose scale is set by code.
 
 ### Temporary assets (replace when re-exported)
@@ -61,13 +64,55 @@ _Game/
 - `barrel.png` is 1x at PPU 100. Replace it with `barrel@2x.png` at PPU 200.
 - `robot_run@2x.png` has a stray mark under the feet, so `Robot` > `Visual` sits at y = -0.115. When the art is
   fixed, set **Robot > Visual position y to 0** (and the robot in the layouts' `Preview (editor only)` to y = 18.96).
-- `background_stars.png` is 8001 px wide (above the 4096 limit). Replace it with a 3840x2160 export.
 - `planet.png` isn't @2x (a 2x export would be above 4096). Keep it at 1x, with its size set by PPU (104.404).
 - `timer_box_blank.png` and `parts_counter_box_blank.png` are copies of the exported boxes with the sample text
   ("08:00", "1/10") painted out. Replace them with exports that have no text.
 - `pickup_energy@2x.png`, `pickup_repair@2x.png` and `energy_bar.png` are placeholders, and so is the look of `Bedrock`
   (a generated mesh).
-- The onboarding screens were exported at ~4x. Re-export them at @2x before the menus are built.
+
+## Title screen and intro
+
+`Scenes/Title.unity` is the first scene. `Tools > Open Eye > Create Title Scene` created it once and refuses to run
+again: **the scene is the design, edit it by hand.**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Menu
+    Menu --> Credits: Credits
+    Credits --> Menu: Back / Esc
+    Menu --> Mission: Play
+    Mission --> Question: any key or click
+    Question --> Question: Decline (shake, "Wrong answer, soldier.")
+    Question --> GameScene: Accept
+    Mission --> Menu: Esc
+    Question --> Menu: Esc
+    GameScene --> Menu: Main menu button
+```
+
+```
+Main Camera > Starfield    same camera settings as the Game scene
+Planet, Building           sprites in the world
+Canvas (TitleScreen)
+  Menu                     PlayButton, TutorialButton, CreditsButton
+  MissionBubble
+  Question                 QuestionBubble, AcceptButton, DeclineButton, WrongAnswer
+  CreditsPanel             Box: texts, BackButton
+EventSystem                first selected: PlayButton
+```
+
+- `TitleScreen` shows, hides and animates these objects. Timings and the shake are in its Inspector.
+- **Editing a hidden part:** `MissionBubble`, `Question` and `CreditsPanel` are saved inactive. Tick them on to edit them;
+  it doesn't matter how you leave them, `TitleScreen` sets them when the game runs.
+- **Replacing art:** overwrite the PNG in `Art/UI/Onboarding/`. If its size changed, click **Set Native Size** on the Image.
+- The bubbles grow out of their **pivot**, which sits on the tip of the tail.
+- The building stands where you place it for the menu and slides to `TitleScreen.buildingIntroX` for the intro.
+- **Tutorial** is dimmed because its Button has `Interactable` off. When there is a tutorial, turn it on and set its OnClick.
+- **Button feedback:** add `UIButtonFeedback` to any Button to make it grow on hover/selection and shrink on press. On
+  buttons that are visible during play (HUD), turn off `selectOnHover`.
+
+**Changing scenes:** always use `SceneLoader.Load(SceneLoader.Title)` or `SceneLoader.Load(SceneLoader.Game)`. It fades to
+black and back (0.3 s each way), resets `timeScale`, and creates itself when needed, so the Game scene still runs when you
+press Play in it directly. `GameManager.GoToTitle()` and `Restart()` use it. A new scene must be in the build list.
 
 ## Controls (Input Actions, project-wide `InputSystem_Actions`)
 
@@ -198,7 +243,7 @@ Level_01: 20, 2, 40). Each change is eased over about 0.5 s (`Planet.speedEaseTi
 
 ## UI
 
-One Canvas (`Prefabs/UI/GameUI.prefab`, named `Canvas` in the scene): Screen Space - Overlay, scaled from 1920x1080
+In the Game scene: one Canvas (`Prefabs/UI/GameUI.prefab`, named `Canvas` in the scene): Screen Space - Overlay, scaled from 1920x1080
 with match 0.5. One EventSystem. All text is TextMeshPro with `Fonts/Firjar SDF`.
 
 ```
@@ -209,6 +254,8 @@ Canvas (GameUI)
 ```
 
 - `GameUI` only listens to `GameManager` and `ProgressionTracker` events; buttons call `GameManager`.
+- **Main menu buttons** (pause, game over, layer complete) are listed in `GameUI` > `Main Menu Buttons`, like the Restart
+  buttons. `GameUI` connects them to `GameManager.GoToTitle()`, so their OnClick stays empty.
 - **Timer:** counts down from `LevelData.timeLimit` (480 s in Level_01) only while Playing, and turns red below 0:30.
   At 0 the game is over with the reason "Time's up!" (otherwise "Out of lives").
 - **Pause:** only from Playing. It sets `timeScale` to 0 and the state to `GameState.Paused`.
@@ -269,7 +316,12 @@ the surface line (so drilling can pass under them), and the root (pivot) on the 
 
 ## Web build
 
-The build list (File > Build Profiles) must contain only `Scenes/Game.unity`.
+The build list (File > Build Profiles) must be, in this order:
+
+0. `Scenes/Title.unity`
+1. `Scenes/Game.unity`
+
+`WebBuild` builds that list, and stops with a message if Title isn't first or Game is missing.
 
 **Build:** in Unity, use one of these menu items:
 

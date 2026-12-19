@@ -40,6 +40,8 @@ namespace OpenEye
         [SerializeField] Button resumeButton;
         [Tooltip("Every Restart button (pause, game over, layer complete).")]
         [SerializeField] Button[] restartButtons;
+        [Tooltip("Every Main menu button (pause, game over, layer complete).")]
+        [SerializeField] Button[] mainMenuButtons = new Button[0];
 
         GameManager gm;
         ProgressionTracker tracker;
@@ -60,6 +62,7 @@ namespace OpenEye
                 pauseButton.onClick.AddListener(gm.Pause);
                 resumeButton.onClick.AddListener(gm.Resume);
                 foreach (var b in restartButtons) b.onClick.AddListener(gm.Restart);
+                foreach (var b in mainMenuButtons) b.onClick.AddListener(gm.GoToTitle);
             }
 
             tracker = FindAnyObjectByType<ProgressionTracker>();
@@ -76,6 +79,7 @@ namespace OpenEye
                 pauseButton.onClick.RemoveListener(gm.Pause);
                 resumeButton.onClick.RemoveListener(gm.Resume);
                 foreach (var b in restartButtons) b.onClick.RemoveListener(gm.Restart);
+                foreach (var b in mainMenuButtons) b.onClick.RemoveListener(gm.GoToTitle);
             }
             if (tracker != null) tracker.OnPartsChanged -= HandleParts;
         }

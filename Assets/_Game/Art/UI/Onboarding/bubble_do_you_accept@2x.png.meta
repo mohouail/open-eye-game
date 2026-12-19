@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 7ebe09f8e9424154f9963157a2cee8a5
+guid: 0f5a8e1185a8fee40aef8d0a449b3570
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 1631118337399118694
-    second: background_stars_0
+      213: -2931129699127006873
+    second: bubble_do_you_accept@2x_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -49,8 +49,8 @@ TextureImporter:
   spriteMode: 1
   spriteExtrude: 1
   spriteMeshType: 1
-  alignment: 0
-  spritePivot: {x: 0.5, y: 0.5}
+  alignment: 7
+  spritePivot: {x: 0.5, y: 0}
   spritePixelsToUnits: 200
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: background_stars_0
+      name: bubble_do_you_accept@2x_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 8001
-        height: 4513
+        width: 1120
+        height: 433
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 66bdc4f5c75e2a610800000000000000
-      internalID: 1631118337399118694
+      spriteID: 769efe481198257d0800000000000000
+      internalID: -2931129699127006873
       vertices: []
       indices: 
       edges: []

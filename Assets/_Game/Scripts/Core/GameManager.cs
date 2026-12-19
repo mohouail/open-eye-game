@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace OpenEye
 {
@@ -72,6 +75,8 @@ namespace OpenEye
 
         void Update()
         {
+            if (SceneLoader.IsLoading) return;   // fading out: this scene is on its way out
+
             if (pauseAction.WasPressedThisFrame())
             {
                 if (State == GameState.Paused) Resume();
@@ -87,7 +92,7 @@ namespace OpenEye
             }
 
             // "Press jump to start / restart" so keyboard, gamepad and touch all work without clicking a button.
-            if (!jumpAction.WasPressedThisFrame()) return;
+            if (!jumpAction.WasPressedThisFrame() || IsTouchOnButton()) return;
 
             if (State == GameState.Ready)
                 StartGame();
@@ -160,10 +165,18 @@ namespace OpenEye
             OnLayerComplete?.Invoke();
         }
 
-        public void Restart()
+        public void Restart() => SceneLoader.Load(SceneManager.GetActiveScene().name);
+
+        /// <summary>Back to the title screen. SceneLoader resets timeScale, so it also works from the pause menu.</summary>
+        public void GoToTitle() => SceneLoader.Load(SceneLoader.Title);
+
+        /// <summary>A tap counts as a jump, but a tap on a button (e.g. Main menu) must only press that button.</summary>
+        bool IsTouchOnButton()
         {
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            if (EventSystem.current == null || jumpAction.activeControl?.device is not Pointer pointer) return false;
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = pointer.position.ReadValue() }, hits);
+            return hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Selectable>() != null;
         }
 
         void SetState(GameState next)

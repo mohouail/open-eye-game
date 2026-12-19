@@ -15,6 +15,7 @@ namespace OpenEye.EditorTools
     /// </summary>
     public static class WebBuild
     {
+        const string TitleScene = "Assets/_Game/Scenes/Title.unity";   // must be first: the game starts with it
         const string GameScene = "Assets/_Game/Scenes/Game.unity";
 
         static string OutputDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Web"));
@@ -42,13 +43,15 @@ namespace OpenEye.EditorTools
             ApplyWebPlayerSettings();
 
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-            if (scenes.Length == 0)
+            if (scenes.Length == 0 || scenes[0] != TitleScene || !scenes.Contains(GameScene))
             {
-                EditorUtility.DisplayDialog("Open Eye: Web build", "No enabled scenes in the build list (File > Build Profiles).", "OK");
+                string problem = "The build list (File > Build Profiles) must start with Title and also contain Game.\n\n" +
+                                 $"Now it has: {(scenes.Length == 0 ? "nothing" : string.Join(", ", scenes))}\n\n" +
+                                 "If Title.unity doesn't exist yet, run Tools > Open Eye > Create Title Scene.";
+                Debug.LogError("[Web build] " + problem);
+                EditorUtility.DisplayDialog("Open Eye: Web build", problem, "OK");
                 return;
             }
-            if (scenes.Length != 1 || scenes[0] != GameScene)
-                Debug.LogWarning($"[Web build] The build list should contain only {GameScene}, but it has: {string.Join(", ", scenes)}");
 
             string output = OutputDir;
             if (Directory.Exists(output)) FileUtil.DeleteFileOrDirectory(output);   // replace the previous build
